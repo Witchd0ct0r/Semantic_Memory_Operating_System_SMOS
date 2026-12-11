@@ -95,7 +95,7 @@ user create a replacement. A missing, wrong, revoked, expired or rotated-away to
 response holds all of them. `unknown_tags` names scope tags that no item carries. `score` is cosine similarity for every hit.
 A segment hit's `metadata` also carries `document_hash` (the version its offsets are valid for) and the parser block it came
 from: `block_ordinal`, `block_ordinal_end` (differs only when the segmenter merged short blocks), `block_char_start`,
-`block_char_end`, `block_type`. These are `null` for items without a document and for documents ingested before 0.5.0
+`block_char_end`, `block_type`, plus `block_clause`, `block_heading_path`, `block_role`, `block_quality`, `block_derived`. These are `null` for items without a document and for documents ingested before 0.5.0
 until they are re-sent.
 
 `summary` is the summary attached to that exact item; `section_summary` and `document_summary` are
@@ -108,7 +108,7 @@ A third-party parser converts a source item to this JSON. Key fields:
 
 - `external_handle` `{system, native_id, deep_link?, version?, source_updated_at?}` — the
   idempotent upsert key (`doc_id = sha1("system:native_id")[:16]`).
-- `blocks[]` `{block_type: heading|paragraph|list|table, text, heading_level?, source_anchor?}`.
+- `blocks[]` `{block_type: heading|paragraph|list|table|equation|figure, text, heading_level?, source_anchor?, clause?, heading_path?, role?, quality?, derived?, table?, equation?, figure?}`; see the parser guide, *Rich blocks*.
 - `doc_type` (e.g. `requirement`, `legal`, `standard`), `domain_tags[]` (no commas),
   `metadata{}`, `source_links[] {target_native_id, edge_type, metadata{target_system?}}`.
 - `summary`, `summary_source` — optional caller-written summary of the whole document.

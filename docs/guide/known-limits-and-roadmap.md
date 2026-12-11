@@ -57,6 +57,16 @@ text) and apply your own threshold; quote text only when it answers the question
 **Do now:** one block per clause with its heading ([parser-author-guide.md](parser-author-guide.md#how-blocks-become-segments)).
 **Status:** by design; **future:** use headings to build sections and to keep a heading with its body automatically.
 
+## Rich blocks
+
+**Today:** a parser can send `clause`, `heading_path`, `role`, `quality`, and `table`, `equation` and `figure` details per block
+([rich blocks](parser-author-guide.md#rich-blocks)). SMOS stores and returns them; it does not repair a garbled formula or table, does not store images
+(a figure is a `source_ref` pointer plus the parser's description) and does not yet filter or rank by `role` or `quality`. Documents ingested before
+this feature have no such fields (`null`) until they are sent again.
+**Do now:** read `include=blocks` for the details of a block a hit points at; treat `derived` blocks as the parser's words, not a quotation.
+**Status:** by design. **Planned next:** a bulk quote check, a table of contents per document and batch block reads; then intra-document reference
+edges and an obligation index. **Parked:** `match_count` next to `total`, and cross-lingual retrieval.
+
 ## Accepted but ignored fields
 
 **Today:** these ingestion fields are accepted and validated for type, then dropped: `external_handle.source_updated_at`, block `source_anchor`, `schema_version`, `confidence`, `transformer_name`, `transformer_version`,

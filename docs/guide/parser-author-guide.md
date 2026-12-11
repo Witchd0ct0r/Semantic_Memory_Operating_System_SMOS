@@ -36,7 +36,7 @@ All examples below were produced by a real run; see [../guide-verification.md](.
 | Field | Rules |
 |---|---|
 | `external_handle.system`, `.native_id` | Required, not empty. Together they are the document's identity: the same pair always means the same document. |
-| `blocks[]` | Required, at least one. `text` must not be empty or only spaces. `block_type` is `heading`, `paragraph`, `list` or `table`. A `heading` needs `heading_level` 1 to 6. Total text of all blocks: at most 5,000,000 characters. |
+| `blocks[]` | Required, at least one. `text` must not be empty or only spaces. `block_type` is `heading`, `paragraph`, `list`, `table`, `equation` or `figure`. A `heading` needs `heading_level` 1 to 6. Optional per-block fields are described under [Rich blocks](#rich-blocks). Total text of all blocks: at most 5,000,000 characters. |
 | `doc_name` | Optional display name (shown in evidence output). |
 | `doc_type` | Optional, free text, e.g. `requirement`, `legal`, `standard`. It becomes the tag `doctype:<doc_type>` on every segment. `legal` and `standard` also mark a document as **normative** evidence for `/requirement-context`. |
 | `domain_tags[]` | Optional. A tag must not contain a comma. Use them to scope queries (see [query-guide.md](query-guide.md#tags)). |
@@ -110,10 +110,41 @@ this one keep their links *to* it.
 document summary; the response says `"segments_kept": true`. A changed text or changed tags replaces the segments as described above
 (`"segments_kept": false`). **Send `summary` on every re-send:** a re-send without one deletes the document's stored summary.
 
-**Blocks are stored.** Since 0.5.0 SMOS keeps your blocks (ordinal, character range, `block_type`) next to the text, so every hit
+**Blocks are stored.** Since 0.5.0 SMOS keeps your blocks (ordinal, character range, `block_type`, and the rich fields below) next to the text, so every hit
 tells you which of your blocks it came from. Documents ingested before 0.5.0 have no stored blocks until you send them again (an
 identical re-send is enough); their hits show `null` block fields. The text is exactly the concatenation of your `block.text`
 values, so the ranges tile it with no gaps and offsets are Unicode code points. See the [query guide](query-guide.md#where-a-hit-sits-in-its-document).
+
+## Rich blocks
+
+Every block may say more about itself. All fields are optional; a payload without them is unchanged. SMOS stores them, returns them,
+and never checks them against the source: a flag is your parser's claim. What to emit per construct is in the
+[parser brief](parser-brief-rich-blocks.md).
+
+| Field | Meaning |
+|---|---|
+| `clause` | The number the document prints for this block: `11.2.2.1`, `Table 43`, `D.1`. |
+| `heading_path` | Headings above the block, outermost first, e.g. `["D", "D.1"]`. |
+| `role` | `normative`, `example`, `note` or `informative`. |
+| `quality` | Free-form flags for what you distrust, e.g. `formula_garbled`, `table_flattened`, `ocr`, `incomplete`. No entry may be blank. |
+| `derived` | `true` when `text` is something you wrote, not text copied from the source. SMOS forces it to `true` for every `figure`. |
+| `table` | Only on `table` blocks: `{"header_rows": 1, "rows": [["Test", "Limit"], ["A", "1"]]}`. Rows must have the same number of cells; repeat the value for merged cells, use `""` for an empty one. |
+| `equation` | Only on `equation` blocks: `{"format": "latex" or "mathml", "source": "E = m c^2"}`. |
+| `figure` | Only on `figure` blocks, and required there: `{"source_ref": {"location": "...", "page": 7, "region": [x0, y0, x1, y1]}, "caption": "...", "description": "..."}`. `description` must say what the figure shows. |
+
+`text` stays the searchable string and is always required. For a `table` it is your rendering of the table (SMOS does not build it from
+the grid), for an `equation` your plain-text fallback, for a `figure` the caption followed by the description, so the figure can be found by
+search and cited by its block ordinal. A figure's `text` is yours, not the source's: `derived` tells consumers not to quote it as the norm.
+SMOS stores the `source_ref` and never opens it, and stores no image.
+
+```json
+{"block_type": "figure", "clause": "Figure 3", "text": "Figure 3 Limit curve. Line chart, x time in h, y load in N.\n",
+ "figure": {"source_ref": {"location": "file:standard.pdf", "page": 12}, "caption": "Figure 3 Limit curve",
+            "description": "Line chart, x time in h, y load in N."}}
+```
+
+A payload that breaks these rules (ragged table, `table` details on a paragraph, blank description) is quarantined, and the message names the
+block, e.g. `blocks[4]: table rows must all have the same number of cells (at least one)`.
 
 Deleting a whole document is not available through the API in 0.3.x; re-ingest it with changed content instead, or delete single
 memories with `DELETE /api/v1/memories/{id}`.

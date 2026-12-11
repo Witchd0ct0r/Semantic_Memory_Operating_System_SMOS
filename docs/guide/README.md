@@ -16,6 +16,7 @@ authenticated HTTP API. It never generates text. This guide is for the people an
 - [concepts.md](concepts.md): what SMOS is and is not, the glossary, the shape of a stored document.
 - [parser-author-guide.md](parser-author-guide.md): the ingestion contract, how blocks become segments, links, re-ingest, quarantine, a
   worked standards-PDF parser.
+- [parser-brief-rich-blocks.md](parser-brief-rich-blocks.md): what a parser must emit for clauses, tables, equations and figures.
 - [query-guide.md](query-guide.md): which endpoint to use, every parameter, how to read a result, recipes.
 - [agent-playbook.md](agent-playbook.md): one page of rules and flows for an agent.
 - [troubleshooting-and-reporting.md](troubleshooting-and-reporting.md): symptoms, causes, bug-report and feature-request templates.
