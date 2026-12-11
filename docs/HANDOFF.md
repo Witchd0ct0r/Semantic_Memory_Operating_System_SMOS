@@ -21,7 +21,11 @@ history log; git history is the log.
 > alignment with its read-only token. Parked from the ledger: multilingual embeddings (SMOS-005, needs evidence), document delete and
 > stable ids (006), batch query (010), Retry-After / quarantine status (007), a `group` key for multi-block clauses.
 
-## Session 16 (2026-12-11): references, missing documents and obligations built on `main`, NOT yet tagged
+> **RELEASED as v0.6.0 (2026-12-12; tag on 072c997, pushed; GitHub Release published, not draft; notes in `docs/runbooks/release-0.6.0.md`).** It contains session 13 (SYS.2),
+> rich blocks, retrieval fixes and verify, sentence packing and session 16. No image rebuild needed, migrations 6 and 7 run at startup. **Still to do by the Governor:** update
+> Debian from the dashboard (back up first), then re-send documents (`?force=true` to re-cut; send `summary` and links again).
+
+## Session 16 (2026-12-11): references, missing documents and obligations (released in v0.6.0)
 
 > Project 3 of the tool-review triage, so the triage is finished apart from the parked items. Built: `GET /missing-documents` (cited but never ingested, with
 > who cites them; `tag`, `edge_type`, paged); `GET /nodes/{id}/obligations` (shall/must/muss/soll... sentences with block, clause, role and exact offsets;
