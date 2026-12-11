@@ -13,6 +13,7 @@ from smos.memory.schemas import MemoryObject
 from smos.memory.vector_store import VectorStore
 from smos.ingest.adapters.base import DomainAdapter
 from smos.ingest.contract import (
+    ContentBlock,
     ContractBlockAdapter,
     IngestionPayload,
     _NoopAdapter,
@@ -79,14 +80,26 @@ def _is_unchanged_resend(
     )
 
 
+def _block_records(block_spans: list[tuple[int, int]], blocks: list[ContentBlock]) -> list[dict]:
+    """What `VectorStore.save_blocks` stores per block: range, type and whatever the parser said about it."""
+    records = []
+    for (start, end), block in zip(block_spans, blocks):
+        detail = block.table or block.equation or block.figure
+        records.append({
+            "char_start": start, "char_end": end, "block_type": block.block_type,
+            "clause": block.clause, "heading_path": block.heading_path, "role": block.role,
+            "quality": block.quality, "derived": block.derived,
+            "details": detail.model_dump(mode="json") if detail is not None else None,
+        })
+    return records
+
+
 def _refresh_unchanged(
     store: VectorStore, payload: IngestionPayload, doc_id: str, block_spans: list[tuple[int, int]]
 ) -> dict:
     """Re-send of an unchanged document: keep the segments (and so their ids, summaries and links) and refresh
     only what the payload carries besides the text: the stored blocks, the document node, source links, summary."""
-    store.save_blocks(
-        doc_id, [(start, end, block.block_type) for (start, end), block in zip(block_spans, payload.blocks)]
-    )
+    store.save_blocks(doc_id, _block_records(block_spans, payload.blocks))
     store.graph.upsert_node(doc_id, "document", payload.doc_name or doc_id, metadata=_document_metadata(payload))
     link_count = wire_source_links(store.graph, payload, doc_id, store.get_document_hashes)
     if payload.summary:
@@ -180,9 +193,7 @@ def _ingest_locked(
         if orphans:
             store.delete_batch(orphans)
 
-    store.save_blocks(
-        doc_id, [(start, end, block.block_type) for (start, end), block in zip(block_spans, payload.blocks)]
-    )
+    store.save_blocks(doc_id, _block_records(block_spans, payload.blocks))
     store.graph.upsert_node(doc_id, "document", payload.doc_name or doc_id, metadata=_document_metadata(payload))
     segment_tags = list(payload.domain_tags)
     if payload.doc_type:

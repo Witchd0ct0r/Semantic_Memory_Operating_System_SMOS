@@ -477,13 +477,26 @@ class VectorStore:
     # Stored parser blocks (document_blocks)
     # ------------------------------------------------------------------
 
-    def save_blocks(self, doc_id: str, blocks: list[tuple[int, int, str]]) -> None:
-        """Replace the stored blocks of `doc_id`; tuples are (char_start, char_end, block_type), ordinal = index."""
+    def save_blocks(self, doc_id: str, blocks: list[dict]) -> None:
+        """Replace the stored blocks of `doc_id`; ordinal = list index. Each dict has `char_start`, `char_end`,
+        `block_type` and optionally `clause`, `heading_path`, `role`, `quality`, `derived`, `details`."""
+        rows = [
+            (
+                doc_id, i, b["char_start"], b["char_end"], b["block_type"], b.get("clause"),
+                json.dumps(b.get("heading_path") or [], ensure_ascii=False),
+                b.get("role"),
+                json.dumps(b.get("quality") or [], ensure_ascii=False),
+                1 if b.get("derived") else 0,
+                json.dumps(b["details"], ensure_ascii=False) if b.get("details") is not None else None,
+            )
+            for i, b in enumerate(blocks)
+        ]
         with self._lock:
             self._db.execute("DELETE FROM document_blocks WHERE doc_id = ?", (doc_id,))
             self._db.executemany(
-                "INSERT INTO document_blocks (doc_id, ordinal, char_start, char_end, block_type) VALUES (?,?,?,?,?)",
-                [(doc_id, i, start, end, btype) for i, (start, end, btype) in enumerate(blocks)],
+                "INSERT INTO document_blocks (doc_id, ordinal, char_start, char_end, block_type, clause, "
+                "heading_path, role, quality, derived, details) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                rows,
             )
             self._db.commit()
 
@@ -492,23 +505,37 @@ class VectorStore:
             self._db.execute("DELETE FROM document_blocks WHERE doc_id = ?", (doc_id,))
             self._db.commit()
 
+    _BLOCK_COLUMNS = "ordinal, char_start, char_end, block_type, clause, heading_path, role, quality, derived"
+
     @staticmethod
     def _block_row(row: tuple) -> dict:
-        return {"ordinal": row[0], "char_start": row[1], "char_end": row[2], "block_type": row[3]}
+        """Row of `_BLOCK_COLUMNS` (+ optional `details`). Null columns mean the block predates version 6."""
+        block = {
+            "ordinal": row[0], "char_start": row[1], "char_end": row[2], "block_type": row[3],
+            "clause": row[4],
+            "heading_path": json.loads(row[5]) if row[5] is not None else None,
+            "role": row[6],
+            "quality": json.loads(row[7]) if row[7] is not None else None,
+            "derived": bool(row[8]) if row[8] is not None else None,
+        }
+        if len(row) > 9:
+            block["details"] = json.loads(row[9]) if row[9] is not None else None
+        return block
 
     def get_blocks(self, doc_id: str) -> list[dict]:
         with self._lock:
             rows = self._db.execute(
-                "SELECT ordinal, char_start, char_end, block_type FROM document_blocks "
-                "WHERE doc_id = ? ORDER BY ordinal", (doc_id,)
+                f"SELECT {self._BLOCK_COLUMNS}, details FROM document_blocks WHERE doc_id = ? ORDER BY ordinal",
+                (doc_id,),
             ).fetchall()
         return [self._block_row(r) for r in rows]
 
     def block_containing(self, doc_id: str, pos: int) -> Optional[dict]:
-        """The stored block with char_start <= pos < char_end, or None (unknown document, no blocks, past the end)."""
+        """The stored block with char_start <= pos < char_end, or None (unknown document, no blocks, past the end).
+        Scalar fields only: the table/equation/figure details stay out of hits."""
         with self._lock:
             row = self._db.execute(
-                "SELECT ordinal, char_start, char_end, block_type FROM document_blocks "
+                f"SELECT {self._BLOCK_COLUMNS} FROM document_blocks "
                 "WHERE doc_id = ? AND char_start <= ? AND char_end > ? ORDER BY ordinal LIMIT 1",
                 (doc_id, pos, pos),
             ).fetchone()

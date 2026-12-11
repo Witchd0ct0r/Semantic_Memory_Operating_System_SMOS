@@ -33,10 +33,10 @@ BLOCKS = [
 ]
 
 
-def test_migration_5_creates_table_on_existing_store() -> None:
+def test_migration_5_creates_table() -> None:
     conn = sqlite3.connect(":memory:")
     run_migrations(conn, STORE_MIGRATIONS[:4])
-    run_migrations(conn, STORE_MIGRATIONS)
+    run_migrations(conn, STORE_MIGRATIONS[:5])
     cols = [r[1] for r in conn.execute("PRAGMA table_info(document_blocks)")]
     assert cols == ["doc_id", "ordinal", "char_start", "char_end", "block_type"]
     assert conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0] >= 5

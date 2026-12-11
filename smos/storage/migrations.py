@@ -249,10 +249,21 @@ def _document_blocks(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX idx_document_blocks_start ON document_blocks (doc_id, char_start)")
 
 
+def _rich_block_columns(conn: sqlite3.Connection) -> None:
+    """Version 6: what a parser says about a block beyond its range and type.
+
+    Clause path, heading path, role, quality flags, the derived marker and the table/equation/figure
+    details (JSON). All nullable: documents ingested before this version read as null until re-sent."""
+    for column, sql_type in (("clause", "TEXT"), ("heading_path", "TEXT"), ("role", "TEXT"),
+                             ("quality", "TEXT"), ("derived", "INTEGER"), ("details", "TEXT")):
+        conn.execute(f"ALTER TABLE document_blocks ADD COLUMN {column} {sql_type}")
+
+
 STORE_MIGRATIONS: list[Migration] = [
     (1, "baseline", _baseline),
     (2, "memories_type_index", _memories_type_index),
     (3, "graph_tables", _graph_tables),
     (4, "memory_tags", _memory_tags),
     (5, "document_blocks", _document_blocks),
+    (6, "rich_block_columns", _rich_block_columns),
 ]
