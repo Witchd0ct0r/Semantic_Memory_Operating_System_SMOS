@@ -58,11 +58,12 @@ def _section_id(store: VectorStore, segment_id: str) -> Optional[str]:
     return None
 
 
-_BLOCK_KEYS = ("block_ordinal", "block_ordinal_end", "block_char_start", "block_char_end", "block_type")
+_BLOCK_KEYS = ("block_ordinal", "block_ordinal_end", "block_char_start", "block_char_end", "block_type",
+               "block_clause", "block_heading_path", "block_role", "block_quality", "block_derived")
 
 
 def _enrich_metadata(meta: dict, hashes: dict[str, str], store: VectorStore) -> dict:
-    """Add document_hash and the parser block (range and type) a segment hit came from.
+    """Add document_hash and the parser block (range, type, clause path, role, quality, derived) a segment hit came from.
     Every key is always present; null means unknown (no document, or a document ingested before blocks were stored)."""
     meta = dict(meta)
     doc_id = meta.get("doc_id")
@@ -76,6 +77,8 @@ def _enrich_metadata(meta: dict, hashes: dict[str, str], store: VectorStore) -> 
     meta["block_char_start"] = block["char_start"] if block else None
     meta["block_char_end"] = block["char_end"] if block else None
     meta["block_type"] = block["block_type"] if block else None
+    for key in ("clause", "heading_path", "role", "quality", "derived"):
+        meta[f"block_{key}"] = block[key] if block else None
     return meta
 
 

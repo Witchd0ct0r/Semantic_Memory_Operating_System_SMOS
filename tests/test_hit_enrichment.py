@@ -45,10 +45,12 @@ def test_hit_without_blocks_has_null_fields(api) -> None:
     app.state.store.delete_blocks(doc_id)                                  # a pre-0.5.0 document
     seg = _query(client, h, "The maximum permitted deflection shall not exceed two millimetres.")[0]["metadata"]
     assert seg["doc_id"] == doc_id and seg["document_hash"]
-    for key in ("block_ordinal", "block_ordinal_end", "block_char_start", "block_char_end", "block_type"):
+    rich = ("block_clause", "block_heading_path", "block_role", "block_quality", "block_derived")
+    for key in ("block_ordinal", "block_ordinal_end", "block_char_start", "block_char_end", "block_type", *rich):
         assert key in seg and seg[key] is None
     plain = next(x for x in _query(client, h, "calibrating the braking test rig", k=5) if x["id"] == note)["metadata"]
-    for key in ("document_hash", "block_ordinal", "block_ordinal_end", "block_char_start", "block_char_end", "block_type"):
+    for key in ("document_hash", "block_ordinal", "block_ordinal_end", "block_char_start", "block_char_end", "block_type",
+                *rich):
         assert key in plain and plain[key] is None
 
 

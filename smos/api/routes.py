@@ -177,7 +177,8 @@ def post_link(body: LinkIn, request: Request) -> dict:
         "'complete' is false if segments have a gap or the first segment does not start at 0. "
         "A document also returns 'document_hash' (the version its offsets are valid for) and 'char_length'; "
         "offsets are Unicode code points into this 'text'. include=blocks adds the parser's stored blocks "
-        "(ordinal, char_start, char_end, block_type) for documents ingested since 0.5.0."
+        "(ordinal, char_start, char_end, block_type, plus, for documents sent with rich fields, clause, heading_path, role, quality, derived and the "
+        "table/equation/figure details) for documents ingested since 0.5.0."
     ),
 )
 def get_node_text(node_id: str, request: Request, include: str = "") -> dict:
