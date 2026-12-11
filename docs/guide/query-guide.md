@@ -69,6 +69,22 @@ How to read it:
 Search combines meaning (embeddings), keywords (BM25) and graph neighbours of the top hit, merged by rank. An exact term, clause
 number or identifier is found by the keyword part even when the wording differs.
 
+### Shaping the result
+
+Four optional booleans on `POST /api/v1/query` (and on `POST /api/v1/recall` for the `hybrid` and `repo` strategies). All default to `false`, and
+with all of them off the response is exactly what it was before.
+
+| Option | Effect |
+|---|---|
+| `dedupe_blocks` | One hit per parser block: the best-ranked segment of each block stays, the others are skipped, and the next-ranked blocks fill the page. Hits without a block (plain notes) are never merged. Paging is stable: page 2 never repeats a block of page 1. |
+| `segments_only` | Only hits that belong to a document. Plain notes and other items without a `doc_id` are dropped. `total` still counts the whole scope. |
+| `compact` | Leaves out what repeats on every hit: `section_summary`, `document_summary` and their `*_source` fields, `summary_source` (all `null`) and the `tier`, `timestamp` and `source_ids` metadata keys. The hit's own `summary`, `score`, `rank`, tags, offsets and every `block_*` key stay. |
+| `block_text` | Adds `metadata.block_text`: the exact text of the parser block the segment sits in, so you do not need a second call to read the whole clause (`null` for hits without a block). |
+
+```json
+{"query": "brake caliper bolt torque calibration", "k": 5, "tags": ["norm:A"], "dedupe_blocks": true, "compact": true}
+```
+
 ## Tags
 
 Every segment carries the `domain_tags` of its document plus `doctype:<doc_type>`, as one comma-joined string in `metadata.tags`.

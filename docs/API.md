@@ -60,7 +60,7 @@ user create a replacement. A missing, wrong, revoked, expired or rotated-away to
 | POST | `/api/v1/memories` | Store text; optional `summary` + `summary_source` |
 | DELETE | `/api/v1/memories/{id}` | Delete a memory, its edges and summary |
 | POST | `/api/v1/memories/derived` | Store text you wrote (`compressed` / `reflection`) linked to `source_ids` |
-| POST | `/api/v1/query` | Hybrid search → ranked exact text + stored summaries; `tags` / `tags_all` / `tags_none` scope it, `offset` pages, `total` says how many are eligible |
+| POST | `/api/v1/query` | Hybrid search → ranked exact text + stored summaries; `tags` / `tags_all` / `tags_none` scope it, `offset` pages, `total` says how many are eligible; `dedupe_blocks`, `segments_only`, `compact`, `block_text` shape the hits |
 | POST | `/api/v1/recall` | Strategies: `hybrid`, `exact`, `temporal`, `chain`, `repo` (hybrid and repo take the same tag scope and `offset`) |
 | GET | `/api/v1/documents` | List ingested documents (filter `system`, `tag`; paged) |
 | GET | `/api/v1/tags` | List tags with item counts (`prefix`; paged) |

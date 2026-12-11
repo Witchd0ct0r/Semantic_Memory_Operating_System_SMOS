@@ -8,6 +8,7 @@ from smos.memory.tagfilter import TagFilter
 from smos.memory.vector_store import VectorStore
 
 _CANDIDATE_MULTIPLIER = 4
+_FILTER_POOL_FACTOR = 5   # candidates fetched per wanted hit when dedupe_blocks / segments_only thin the list out
 _RRF_K = 60  # standard RRF constant
 
 
@@ -82,9 +83,63 @@ def _enrich_metadata(meta: dict, hashes: dict[str, str], store: VectorStore) -> 
     return meta
 
 
-def to_retrieved_context(records: list[dict], store: VectorStore) -> RetrievedContext:
+_COMPACT_SUMMARY_FIELDS = ("section_summary", "section_summary_source", "document_summary", "document_summary_source",
+                           "summary_source")
+_COMPACT_METADATA_KEYS = ("tier", "timestamp", "source_ids")
+
+
+def _block_key(store: VectorStore, record: dict) -> Optional[tuple[str, int]]:
+    """(doc_id, block ordinal) the record's segment sits in, or None for items without a document or block."""
+    meta = record.get("metadata") or {}
+    doc_id, start = meta.get("doc_id"), meta.get("char_start")
+    if not doc_id or start is None:
+        return None
+    block = store.block_containing(doc_id, start)
+    return (doc_id, block["ordinal"]) if block else None
+
+
+def _shape_candidates(store: VectorStore, candidates: list[dict], dedupe_blocks: bool, segments_only: bool) -> list[dict]:
+    """Drop non-document hits and repeat hits of one block, keeping the best-ranked; `candidates` is already sorted."""
+    shaped: list[dict] = []
+    seen: set[tuple[str, int]] = set()
+    for record in candidates:
+        if segments_only and not (record.get("metadata") or {}).get("doc_id"):
+            continue
+        if dedupe_blocks:
+            key = _block_key(store, record)
+            if key is not None:
+                if key in seen:
+                    continue
+                seen.add(key)
+        shaped.append(record)
+    return shaped
+
+
+def _attach_block_text(items: list[RetrievedItem], store: VectorStore) -> None:
+    """metadata.block_text = exact text of the parser block each segment hit sits in (None when unknown)."""
+    from smos.memory.block_reader import read_blocks   # block_reader -> exact_retrieval -> this module
+
+    wanted: dict[str, set[int]] = {}
+    for item in items:
+        doc_id, ordinal = item.metadata.get("doc_id"), item.metadata.get("block_ordinal")
+        if doc_id and ordinal is not None:
+            wanted.setdefault(doc_id, set()).add(ordinal)
+    texts: dict[tuple[str, int], str] = {}
+    for doc_id, ordinals in wanted.items():
+        read = read_blocks(store, doc_id, sorted(ordinals), with_text=True)
+        for block in (read or {}).get("blocks", []):
+            texts[(doc_id, block["ordinal"])] = block["text"]
+    for item in items:
+        item.metadata["block_text"] = texts.get((item.metadata.get("doc_id"), item.metadata.get("block_ordinal")))
+
+
+def to_retrieved_context(
+    records: list[dict], store: VectorStore, *, compact: bool = False, block_text: bool = False
+) -> RetrievedContext:
     """Exact stored text plus any caller-supplied summary; never synthesized.
-    A segment hit also carries the summaries attached to its section and document."""
+    A segment hit also carries the summaries attached to its section and document.
+    `compact` blanks the repeated section/document summaries and drops bookkeeping metadata;
+    `block_text` adds the exact text of each hit's parser block under metadata.block_text."""
     ids = [r.get("id", "") for r in records]
     section_ids: dict[str, str] = {}
     doc_ids: list[str] = []
@@ -119,6 +174,14 @@ def to_retrieved_context(records: list[dict], store: VectorStore) -> RetrievedCo
             rank_score=r.get("_rrf_score"),
             metadata=meta,
         ))
+    if compact:
+        for item in items:
+            for field_name in _COMPACT_SUMMARY_FIELDS:
+                setattr(item, field_name, None)
+            for key in _COMPACT_METADATA_KEYS:
+                item.metadata.pop(key, None)
+    if block_text:
+        _attach_block_text(items, store)
     return RetrievedContext(
         results=items,
         sources=ids,
@@ -136,14 +199,21 @@ def build_context(
     tags_all: Optional[list[str]] = None,
     tags_none: Optional[list[str]] = None,
     offset: int = 0,
+    dedupe_blocks: bool = False,
+    segments_only: bool = False,
+    compact: bool = False,
+    block_text: bool = False,
 ) -> RetrievedContext:
     """Hybrid retrieval. A tag scope (`tags` any-of, `tags_all`, `tags_none`, ANDed) is resolved to the
     eligible memories first and restricts the vector, keyword and graph legs alike: a scoped query
     never returns an out-of-scope item and never falls back to an unfiltered search.
-    `offset` pages through the fused ranking (offset + k is capped by the API)."""
+    `offset` pages through the fused ranking (offset + k is capped by the API).
+    `segments_only` and `dedupe_blocks` filter the ranked candidates before paging (the pool is widened so a page
+    stays full); `compact` and `block_text` only shape each hit. All four default to off."""
     scope = TagFilter.make(any=tags, all=tags_all, none=tags_none)
     eligible = store.resolve_tag_filter(scope)
-    candidate_k = max((offset + k) * _CANDIDATE_MULTIPLIER, 20)
+    widen = _FILTER_POOL_FACTOR if (dedupe_blocks or segments_only) else 1
+    candidate_k = max((offset + k) * _CANDIDATE_MULTIPLIER, 20) * widen
     total = len(eligible) if eligible is not None else store.count()
     unknown = store.unknown_tags(list(scope.any) + list(scope.all)) if not scope.is_empty else []
 
@@ -151,7 +221,7 @@ def build_context(
     bm25_results = store.bm25.query(query, k=candidate_k, allowed=eligible.uuids if eligible is not None else None)
 
     def _done(records: list[dict]) -> RetrievedContext:
-        ctx = to_retrieved_context(records, store)
+        ctx = to_retrieved_context(records, store, compact=compact, block_text=block_text)
         ctx.total, ctx.unknown_tags, ctx.offset = total, unknown, offset
         return ctx
 
@@ -164,7 +234,7 @@ def build_context(
         return _done([])
 
     # Hybrid merge via Reciprocal Rank Fusion
-    merged = _rrf_merge(vector_results, bm25_results, top_k=(offset + k) * 2)
+    merged = _rrf_merge(vector_results, bm25_results, top_k=(offset + k) * 2 * widen)
     rrf_scores = {uid: score for uid, score in merged}
 
     # Hydrate merged results: prefer the vector hit (already carries FAISS
@@ -184,6 +254,8 @@ def build_context(
         c["_rrf_score"] = rrf_scores.get(c.get("id", ""), 0.0)
         c["_final_score"] = _term_overlap(query, c.get("content", ""))
     candidates.sort(key=lambda c: (-c["_rrf_score"], -c["_final_score"], c.get("id", "")))
+    if dedupe_blocks or segments_only:
+        candidates = _shape_candidates(store, candidates, dedupe_blocks, segments_only)
     top = candidates[offset:offset + k]
     for position, c in enumerate(top, start=offset + 1):
         c["_rank"] = position

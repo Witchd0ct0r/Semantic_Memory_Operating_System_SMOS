@@ -25,11 +25,18 @@ def recall(
     tags_all: list[str] | None = None,
     tags_none: list[str] | None = None,
     offset: int = 0,
+    dedupe_blocks: bool = False,
+    segments_only: bool = False,
+    compact: bool = False,
+    block_text: bool = False,
 ) -> dict:
     if strategy not in _VALID_STRATEGIES:
         return {"error": f"unknown strategy: {strategy}"}
 
-    scope = {"tags_all": tags_all, "tags_none": tags_none, "offset": offset}
+    scope = {
+        "tags_all": tags_all, "tags_none": tags_none, "offset": offset, "dedupe_blocks": dedupe_blocks,
+        "segments_only": segments_only, "compact": compact, "block_text": block_text,
+    }
     if strategy == "repo":
         result = build_context(
             query, k, store, tags=list(tags or []) + ([component] if component else []), **scope

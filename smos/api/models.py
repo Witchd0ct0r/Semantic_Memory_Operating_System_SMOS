@@ -32,6 +32,10 @@ class QueryIn(BaseModel):
     tags_all: list[str] = Field(default_factory=list, description="Items must have ALL of these tags.")
     tags_none: list[str] = Field(default_factory=list, description="Items must have NONE of these tags.")
     offset: int = Field(default=0, ge=0, description="Skip this many ranked results (offset + k must be <= 1000).")
+    dedupe_blocks: bool = Field(default=False, description="Keep only the best-ranked hit per parser block (hits without a block are kept).")
+    segments_only: bool = Field(default=False, description="Keep only hits that belong to a document; drops plain notes and document-level items. `total` is unchanged.")
+    compact: bool = Field(default=False, description="Drop the repeated section/document summaries and the tier, timestamp and source_ids metadata.")
+    block_text: bool = Field(default=False, description="Add metadata.block_text: the exact text of the parser block each segment hit sits in.")
 
 
 class RecallIn(BaseModel):
@@ -46,6 +50,10 @@ class RecallIn(BaseModel):
     tags_all: list[str] = Field(default_factory=list, description="hybrid/repo: items having ALL of these tags.")
     tags_none: list[str] = Field(default_factory=list, description="hybrid/repo: items having NONE of these tags.")
     offset: int = Field(default=0, ge=0, description="hybrid/repo: skip this many ranked results (offset + k <= 1000).")
+    dedupe_blocks: bool = Field(default=False, description="hybrid/repo: Keep only the best-ranked hit per parser block (hits without a block are kept).")
+    segments_only: bool = Field(default=False, description="hybrid/repo: Keep only hits that belong to a document; drops plain notes and document-level items. `total` is unchanged.")
+    compact: bool = Field(default=False, description="hybrid/repo: Drop the repeated section/document summaries and the tier, timestamp and source_ids metadata.")
+    block_text: bool = Field(default=False, description="hybrid/repo: Add metadata.block_text: the exact text of the parser block each segment hit sits in.")
 
 
 class GraphQueryIn(BaseModel):

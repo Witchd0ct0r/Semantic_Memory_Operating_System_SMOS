@@ -109,7 +109,9 @@ def post_derived(body: DerivedMemoryIn, request: Request) -> dict:
         "Nothing is synthesized. tags / tags_all / tags_none restrict the search (ANDed, exact, "
         "case-sensitive); nothing outside the scope is returned and an empty scope returns an empty "
         "list with unknown_tags naming tags no item carries. 'total' is the number of eligible items: "
-        "total <= k means this response holds all of them. 'offset' pages (offset + k <= 1000)."
+        "total <= k means this response holds all of them. 'offset' pages (offset + k <= 1000). Optional shaping: "
+        "dedupe_blocks (one hit per parser block), segments_only (document segments only), compact (no repeated "
+        "section/document summaries or bookkeeping metadata), block_text (metadata.block_text: the whole block)."
     ),
 )
 def post_query(body: QueryIn, request: Request) -> dict:
@@ -119,6 +121,8 @@ def post_query(body: QueryIn, request: Request) -> dict:
     return semantic_query(
         body.query, body.k, _store(request), tags=body.tags or None,
         tags_all=body.tags_all or None, tags_none=body.tags_none or None, offset=body.offset,
+        dedupe_blocks=body.dedupe_blocks, segments_only=body.segments_only,
+        compact=body.compact, block_text=body.block_text,
     )
 
 
@@ -136,7 +140,9 @@ def post_recall(body: RecallIn, request: Request) -> dict:
     result = recall(body.query, body.strategy, body.k, body.since, body.until,
                     body.seed_id, body.component, _store(request),
                     tags=body.tags or None, tags_all=body.tags_all or None,
-                    tags_none=body.tags_none or None, offset=body.offset)
+                    tags_none=body.tags_none or None, offset=body.offset,
+                    dedupe_blocks=body.dedupe_blocks, segments_only=body.segments_only,
+                    compact=body.compact, block_text=body.block_text)
     if "error" in result:
         raise HTTPException(400, result["error"])
     return result
