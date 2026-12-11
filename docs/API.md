@@ -68,6 +68,7 @@ user create a replacement. A missing, wrong, revoked, expired or rotated-away to
 | POST | `/api/v1/links` | Create a typed edge between two nodes |
 | GET | `/api/v1/nodes/{node_id}/text` | Byte-exact text of a document or section; documents add `document_hash`, `char_length`, and `include=blocks` |
 | GET | `/api/v1/nodes/{node_id}/blocks` | Chosen blocks (`ordinals` or `around`+`radius`) with exact text and rich fields; `text=false` lists all blocks (table of contents) |
+| POST | `/api/v1/verify` | Check quotes against the blocks they cite: `exact`, `whitespace_normalized`, `not_found`, `derived`, `unknown_block` |
 | PUT | `/api/v1/nodes/{node_id}/summary` | Attach or replace a summary on any node |
 | POST | `/api/v1/documents` | Ingest a structured document (the parser contract); `?force=true` re-cuts an unchanged document |
 | POST | `/api/v1/requirement-context` | Evidence for judging a requirement (no verdict) |

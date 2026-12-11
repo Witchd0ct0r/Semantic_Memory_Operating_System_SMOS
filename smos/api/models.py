@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class MemoryIn(BaseModel):
@@ -87,6 +87,23 @@ class RequirementContextIn(BaseModel):
     token_budget: int = Field(default=4000, ge=100)
     k_per_section: int = Field(default=5, ge=1, le=50)
     dedupe_blocks: bool = Field(default=False, description="Normative section: keep only one item per parser block.")
+
+
+class VerifyCheck(BaseModel):
+    doc_id: str = Field(min_length=1, description="Document id (the doc_id returned by /documents).")
+    ordinal: int = Field(ge=0, description="Block ordinal within the document.")
+    quote: str = Field(description="The text to look for in that block.")
+
+    @field_validator("quote")
+    @classmethod
+    def _quote_has_content(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("quote must contain a non-whitespace character")
+        return value
+
+
+class VerifyIn(BaseModel):
+    checks: list[VerifyCheck] = Field(min_length=1, max_length=200)
 
 
 class VerbatimIn(BaseModel):

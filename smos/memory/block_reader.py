@@ -20,6 +20,7 @@ def read_blocks(
     """The blocks of one document. `ordinals=None` selects every block. Returns None when `doc_id` is not a document node.
 
     `missing` lists requested ordinals that are not stored (a document ingested before blocks were stored has none).
+    `block_count` is how many blocks the document has stored (0 for one ingested before blocks were stored).
     `complete` is False while the document's segments do not tile its text; slices are not trustworthy then."""
     node = store.graph.get_node(doc_id)
     if node is None or node["type"] != "document":
@@ -47,4 +48,5 @@ def read_blocks(
         "complete": document["complete"],
         "blocks": blocks,
         "missing": missing,
+        "block_count": len(stored),
     }

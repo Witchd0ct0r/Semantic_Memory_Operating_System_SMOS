@@ -15,6 +15,7 @@ from smos.api.models import (
     RequirementContextIn,
     SummaryIn,
     VerbatimIn,
+    VerifyIn,
 )
 from smos.ingest.contract import IngestionPayload
 from smos.memory.block_reader import read_blocks
@@ -22,6 +23,7 @@ from smos.memory.exact_retrieval import reconstruct
 from smos.memory.recall_engine import recall
 from smos.memory.requirement_context import requirement_context
 from smos.memory.schemas import MemoryObject, RetrievedContext
+from smos.memory.verify import verify_quotes
 from smos.tools.agent_primitives import compress, forget, link, reflect
 from smos.tools.ingest_tools import do_ingest_document_schema
 from smos.tools.semantic_tools import _MIN_INPUT_CHARS, graph_query, semantic_query
@@ -193,6 +195,22 @@ def get_node_text(node_id: str, request: Request, include: str = "") -> dict:
     if result.get("error"):
         raise HTTPException(404, result["error"])
     return result
+
+
+@read.post(
+    "/verify",
+    summary="Check quotes against the exact text of the blocks they cite",
+    description=(
+        "Up to 200 checks {doc_id, ordinal, quote}. Each result has a status: 'exact' (the quote is in the block "
+        "character for character; char_start/char_end are offsets inside the block text), 'whitespace_normalized' "
+        "(it matches only after runs of whitespace are collapsed; the range is in the original block text), "
+        "'not_found', 'derived' (the block is parser-written text such as a figure description, never evidence of "
+        "the source's wording) or 'unknown_block' (with a reason). Only whitespace is normalised, nothing else. "
+        "Results come back in input order."
+    ),
+)
+def post_verify(body: VerifyIn, request: Request) -> dict:
+    return {"results": verify_quotes(_store(request), [c.model_dump() for c in body.checks])}
 
 
 _MAX_BLOCKS_PER_READ = 200

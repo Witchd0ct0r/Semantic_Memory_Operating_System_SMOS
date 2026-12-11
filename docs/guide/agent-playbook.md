@@ -12,7 +12,10 @@ One page for an agent that has a SMOS URL and a token. Details are in [query-gui
    and say "not found" when nothing answers the question.
 4. **Never invent ids.** Use only ids SMOS returned (segment ids are UUIDs, document ids are 16 hex characters).
 5. **Check `status` on every ingest.** HTTP 200 can mean `quarantined`.
-6. **Do not keep secrets in notes.** Everything you store is readable by every token holder.
+6. **Verify before you cite.** Send every quote you will show as evidence through `POST /api/v1/verify` with the block it came from. Cite
+   it only when the status is `exact`, say so when it is `whitespace_normalized`, and never present a `derived` block (a figure description)
+   as the norm's own wording.
+7. **Do not keep secrets in notes.** Everything you store is readable by every token holder.
 
 ## Look something up
 

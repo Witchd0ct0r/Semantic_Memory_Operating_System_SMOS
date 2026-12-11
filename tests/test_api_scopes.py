@@ -21,6 +21,7 @@ READ_OPERATIONS = {
     ("POST", "/api/v1/recall"),
     ("POST", "/api/v1/graph/query"),
     ("POST", "/api/v1/requirement-context"),
+    ("POST", "/api/v1/verify"),
     ("GET", "/api/v1/nodes/{node_id}/text"),
     ("GET", "/api/v1/nodes/{node_id}/blocks"),
     ("GET", "/api/v1/verbatim/{key}"),

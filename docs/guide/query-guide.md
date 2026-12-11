@@ -13,6 +13,8 @@ in [../guide-verification.md](../guide-verification.md); terms in [concepts.md](
 | Items carrying a tag | `POST /api/v1/recall` with `strategy: "repo"` and `component` |
 | What a stored note was derived from, hop by hop | `POST /api/v1/recall` with `strategy: "chain"` and `seed_id` |
 | A whole document or section, byte for byte | `GET /api/v1/nodes/{id}/text` |
+| Chosen blocks with exact text, or a document's table of contents | `GET /api/v1/nodes/{node_id}/blocks` |
+| Proof that a quote is in the block you cite | `POST /api/v1/verify` |
 | What a document links to, or what links to it | `POST /api/v1/graph/query` |
 | Evidence for judging a requirement (linked, similar, normative) | `POST /api/v1/requirement-context` |
 | A lossless blob you stored | `GET /api/v1/verbatim/{key}` |
@@ -169,6 +171,27 @@ With `text=false` and no selector the call lists every block without its text, w
 per block with its clause, type, length and flags. Reading text always needs a selector; the whole text is `GET /api/v1/nodes/{node_id}/text`.
 `document_hash` and `complete` are returned as for the text endpoint: if `complete` is false the segments do not yet tile the text and
 the slices are not reliable.
+
+## Verifying quotes
+
+`POST /api/v1/verify` checks quotes against the exact text of the blocks they cite, so a citation can be proved instead of trusted.
+
+```json
+{"checks": [{"doc_id": "107679fa08840f3c", "ordinal": 12, "quote": "shall not exceed 5 N"}]}
+```
+
+One to 200 checks per call; the results come back in the same order, each with `doc_id`, `ordinal`, `document_hash` and a `status`:
+
+| `status` | Meaning |
+|---|---|
+| `exact` | The quote occurs character for character in the block. `char_start` and `char_end` are its offsets inside the block text (end exclusive), so a citation can point at the exact place. |
+| `whitespace_normalized` | It matches only after runs of whitespace (spaces, tabs, line breaks, non-breaking spaces) are collapsed to one space on both sides. The range is in the original block text. This is reported, never silently accepted as exact. |
+| `not_found` | Neither matches. |
+| `derived` | The block is parser-written text (a figure description), not the source's wording. It is never evidence of what the norm says, even if the quote is in it. |
+| `unknown_block` | The document or ordinal is not known, the document has no stored blocks (it was ingested before 0.5.0) or its text is incomplete; `reason` says which. |
+
+Only whitespace is normalised. There is no Unicode compatibility folding: a quote written with mathematical-italic letters does **not** match the
+plain letters in the block, which is what keeps a wrong quote from passing. The first occurrence is reported.
 
 ## Following links
 
