@@ -17,6 +17,7 @@ from smos.api.models import (
     VerbatimIn,
 )
 from smos.ingest.contract import IngestionPayload
+from smos.memory.block_reader import read_blocks
 from smos.memory.exact_retrieval import reconstruct
 from smos.memory.recall_engine import recall
 from smos.memory.requirement_context import requirement_context
@@ -185,6 +186,55 @@ def get_node_text(node_id: str, request: Request, include: str = "") -> dict:
     result = reconstruct(_store(request), node_id, include_blocks="blocks" in include.split(","))
     if result.get("error"):
         raise HTTPException(404, result["error"])
+    return result
+
+
+_MAX_BLOCKS_PER_READ = 200
+_MAX_AROUND_RADIUS = 10
+
+
+@read.get(
+    "/nodes/{node_id}/blocks",
+    summary="Read chosen blocks of a document, or list all of them",
+    description=(
+        "Blocks of a document node with their exact text and what the parser said about them (clause, heading_path, "
+        "role, quality, derived, details). Select with 'ordinals' (comma-separated, at most 200) or with 'around' "
+        "plus 'radius' (0 to 10, default 1); ordinals that are not stored are listed in 'missing'. With text=false "
+        "and no selector every block is listed without its text: that is the table of contents (each block has "
+        "'length'). Text reads need a selector; the whole text is GET /nodes/{id}/text. A document ingested before "
+        "blocks were stored returns an empty list; 'complete' false means its segments do not yet tile the text."
+    ),
+)
+def get_node_blocks(
+    node_id: str,
+    request: Request,
+    ordinals: str = "",
+    around: int | None = None,
+    radius: int = 1,
+    text: bool = True,
+) -> dict:
+    if ordinals and around is not None:
+        raise HTTPException(400, "give either ordinals or around, not both")
+    selected: list[int] | None = None
+    if ordinals:
+        try:
+            selected = [int(part) for part in ordinals.split(",") if part.strip() != ""]
+        except ValueError:
+            raise HTTPException(400, "ordinals must be comma-separated integers")
+        if not selected or any(o < 0 for o in selected):
+            raise HTTPException(400, "ordinals must be non-negative integers")
+    elif around is not None:
+        if around < 0 or not 0 <= radius <= _MAX_AROUND_RADIUS:
+            raise HTTPException(400, f"around must be >= 0 and radius between 0 and {_MAX_AROUND_RADIUS}")
+        selected = list(range(max(0, around - radius), around + radius + 1))
+    if selected is None and text:
+        raise HTTPException(400, "reading text needs ordinals or around; use text=false to list all blocks, "
+                                 "or GET /nodes/{id}/text for the whole text")
+    if selected is not None and len(selected) > _MAX_BLOCKS_PER_READ:
+        raise HTTPException(400, f"at most {_MAX_BLOCKS_PER_READ} blocks per request")
+    result = read_blocks(_store(request), node_id, selected, with_text=text)
+    if result is None:
+        raise HTTPException(404, "node not found, or not a document node")
     return result
 
 

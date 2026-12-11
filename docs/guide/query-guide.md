@@ -141,6 +141,19 @@ several blocks (for example a "(cont.)" sequence), join the consecutive blocks y
 
 A segment's stable address is `doc_id` plus `document_hash` plus its offsets. Segment ids are not stable across a changed re-send.
 
+## Reading blocks
+
+`GET /api/v1/nodes/{node_id}/blocks` returns chosen blocks of a document with their exact text, sliced by the server from the stored
+text, so the client never has to decode or count offsets. Select blocks with `ordinals=3,4,9` (at most 200) or with `around=5&radius=2`
+(radius 0 to 10, default 1). Each block carries `ordinal`, `char_start`, `char_end`, `length`, `block_type`, `text` and what the parser said
+about it (`clause`, `heading_path`, `role`, `quality`, `derived`, `details`; see [rich blocks](parser-author-guide.md#rich-blocks)). Ordinals that
+are not stored come back in `missing`; a document ingested before blocks were stored returns an empty `blocks` list.
+
+With `text=false` and no selector the call lists every block without its text, which is the **table of contents** of the document: one row
+per block with its clause, type, length and flags. Reading text always needs a selector; the whole text is `GET /api/v1/nodes/{node_id}/text`.
+`document_hash` and `complete` are returned as for the text endpoint: if `complete` is false the segments do not yet tile the text and
+the slices are not reliable.
+
 ## Following links
 
 `POST /api/v1/graph/query` with `{"term": "<doc_id>", "max_hops": 2}` (`max_hops` 1 to 6, default 2) returns nodes with `type`
