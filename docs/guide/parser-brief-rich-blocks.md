@@ -32,6 +32,10 @@ document id), plus `page` (1-based) and, if you have it, `region` as `[x0, y0, x
 `description` is yours and must be detailed: chart type, axes with units, each series, the thresholds and the key values you can read.
 SMOS stores no image and cannot look at one, so what is not in the description cannot be searched or used.
 
+**References.** For every "see 5.2", "as per Annex E" or "Table B.1.1" in a block, add `refs: [{"label": "see 5.2", "target_clause": "5.2"}]` with the
+clause written as the document prints it. SMOS resolves it against the clauses you gave the other blocks of the same document, so the references are
+only as good as those clauses. A reference to another document is a `source_links` entry.
+
 **Role.** Mark worked examples `example`, notes `note`, informative annexes `informative`, rules `normative`. Do not put an example and
 the rule it illustrates into one block.
 

@@ -44,6 +44,12 @@ class FigureDetail(BaseModel):
     description: str
 
 
+class BlockRef(BaseModel):
+    """A reference the parser found in a block ("see 5.2", "Annex E"): the words as printed and the clause they point at."""
+    label: str
+    target_clause: str
+
+
 class ContentBlock(BaseModel):
     block_type: Literal["heading", "paragraph", "list", "table", "equation", "figure"]
     text: str
@@ -57,6 +63,7 @@ class ContentBlock(BaseModel):
     table: Optional[TableDetail] = None
     equation: Optional[EquationDetail] = None
     figure: Optional[FigureDetail] = None
+    refs: list[BlockRef] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _figure_text_is_parser_authored(self) -> "ContentBlock":
@@ -105,12 +112,14 @@ def content_hash(full_text: str) -> str:
 
 
 _MAX_PAYLOAD_CHARS = 5_000_000
+_MAX_REFS_PER_BLOCK = 100
 
 
 def _block_chars(block: ContentBlock) -> int:
     """Characters a block contributes to the payload cap: its text plus every rich field that carries text."""
     total = len(block.text) + len(block.clause or "") + sum(len(h) for h in block.heading_path)
     total += sum(len(q) for q in block.quality)
+    total += sum(len(ref.label) + len(ref.target_clause) for ref in block.refs)
     if block.table is not None:
         total += sum(len(cell) for row in block.table.rows for cell in row)
     if block.equation is not None:
@@ -127,6 +136,10 @@ def _validate_rich_fields(i: int, block: ContentBlock) -> list[str]:
             errors.append(f"blocks[{i}]: {name} details are only allowed on {name} blocks")
     if any(not entry.strip() for entry in block.quality):
         errors.append(f"blocks[{i}]: quality entries must not be blank")
+    if len(block.refs) > _MAX_REFS_PER_BLOCK:
+        errors.append(f"blocks[{i}]: at most {_MAX_REFS_PER_BLOCK} refs per block")
+    if any(not ref.label.strip() or not ref.target_clause.strip() for ref in block.refs):
+        errors.append(f"blocks[{i}]: refs need a non-blank label and target_clause")
 
     if block.table is not None and block.block_type == "table":
         rows = block.table.rows
@@ -206,6 +219,33 @@ def quarantine_payload(store: VectorStore, payload: IngestionPayload, errors: li
         errors=json.dumps(errors),
     )
     return key
+
+
+def _clause_key(value: str) -> str:
+    """Comparison form of a clause: whitespace collapsed, case-folded, one trailing period removed."""
+    key = " ".join(value.split()).casefold()
+    return key[:-1] if key.endswith(".") else key
+
+
+def resolve_refs(blocks: list[ContentBlock]) -> list[dict]:
+    """Match every block's `refs` to blocks of the same document by clause.
+
+    One row per reference and matching block: `resolved` (one block has the clause), `ambiguous` (several do: one row each)
+    or `unresolved` (none: `target_ordinal` is None). Exact on the normalised clause, so "5.2" never matches "5.2.1".
+    Blocks without a clause never match."""
+    by_clause: dict[str, list[int]] = {}
+    for ordinal, block in enumerate(blocks):
+        if block.clause and block.clause.strip():
+            by_clause.setdefault(_clause_key(block.clause), []).append(ordinal)
+    rows: list[dict] = []
+    for ordinal, block in enumerate(blocks):
+        for seq, ref in enumerate(block.refs):
+            targets = by_clause.get(_clause_key(ref.target_clause), [])
+            status = "resolved" if len(targets) == 1 else "ambiguous" if targets else "unresolved"
+            for target in targets or [None]:
+                rows.append({"ordinal": ordinal, "seq": seq, "label": ref.label, "target_clause": ref.target_clause,
+                             "status": status, "target_ordinal": target})
+    return rows
 
 
 def blocks_to_full_text(blocks: list[ContentBlock]) -> tuple[str, list[tuple[int, int]]]:

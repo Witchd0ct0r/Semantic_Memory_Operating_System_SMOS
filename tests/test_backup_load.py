@@ -248,7 +248,7 @@ def test_loading_pre_0_5_backup_migrates_and_scopes(filled, tmp_path: Path) -> N
         zf.extractall(work)
     conn = sqlite3.connect(str(work / "metadata.db"))
     conn.executescript(
-        "DROP TRIGGER memory_tags_delete; DROP TABLE memory_tags; DROP TABLE document_blocks;"
+        "DROP TRIGGER memory_tags_delete; DROP TABLE memory_tags; DROP TABLE document_blocks; DROP TABLE block_refs;"
         "DELETE FROM schema_version; INSERT INTO schema_version (version) VALUES (3);"
     )
     conn.commit()

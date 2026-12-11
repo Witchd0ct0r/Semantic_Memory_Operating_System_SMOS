@@ -21,6 +21,7 @@ from smos.ingest.contract import (
     content_hash,
     derive_doc_id,
     quarantine_payload,
+    resolve_refs,
     validate_payload,
 )
 from smos.ingest.link_wiring import wire_source_links
@@ -104,6 +105,7 @@ def _refresh_unchanged(
     """Re-send of an unchanged document: keep the segments (and so their ids, summaries and links) and refresh
     only what the payload carries besides the text: the stored blocks, the document node, source links, summary."""
     store.save_blocks(doc_id, _block_records(block_spans, payload.blocks))
+    store.save_block_refs(doc_id, resolve_refs(payload.blocks))
     store.graph.upsert_node(doc_id, "document", payload.doc_name or doc_id, metadata=_document_metadata(payload))
     link_count = wire_source_links(store.graph, payload, doc_id, store.get_document_hashes)
     if payload.summary:
@@ -200,6 +202,7 @@ def _ingest_locked(
             store.delete_batch(orphans)
 
     store.save_blocks(doc_id, _block_records(block_spans, payload.blocks))
+    store.save_block_refs(doc_id, resolve_refs(payload.blocks))
     store.graph.upsert_node(doc_id, "document", payload.doc_name or doc_id, metadata=_document_metadata(payload))
     segment_tags = list(payload.domain_tags)
     if payload.doc_type:

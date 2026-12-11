@@ -529,6 +529,7 @@ class VectorStore:
         ]
         with self._lock:
             self._db.execute("DELETE FROM document_blocks WHERE doc_id = ?", (doc_id,))
+            self._db.execute("DELETE FROM block_refs WHERE doc_id = ?", (doc_id,))
             self._db.executemany(
                 "INSERT INTO document_blocks (doc_id, ordinal, char_start, char_end, block_type, clause, "
                 "heading_path, role, quality, derived, details) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -539,7 +540,29 @@ class VectorStore:
     def delete_blocks(self, doc_id: str) -> None:
         with self._lock:
             self._db.execute("DELETE FROM document_blocks WHERE doc_id = ?", (doc_id,))
+            self._db.execute("DELETE FROM block_refs WHERE doc_id = ?", (doc_id,))
             self._db.commit()
+
+    def save_block_refs(self, doc_id: str, refs: list[dict]) -> None:
+        """Replace the resolved references of `doc_id` (rows as `resolve_refs` returns them)."""
+        with self._lock:
+            self._db.execute("DELETE FROM block_refs WHERE doc_id = ?", (doc_id,))
+            self._db.executemany(
+                "INSERT INTO block_refs (doc_id, ordinal, seq, label, target_clause, status, target_ordinal) "
+                "VALUES (?,?,?,?,?,?,?)",
+                [(doc_id, r["ordinal"], r["seq"], r["label"], r["target_clause"], r["status"], r["target_ordinal"])
+                 for r in refs],
+            )
+            self._db.commit()
+
+    def get_block_refs(self, doc_id: str) -> list[dict]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT ordinal, seq, label, target_clause, status, target_ordinal FROM block_refs "
+                "WHERE doc_id = ? ORDER BY ordinal, seq, target_ordinal", (doc_id,)
+            ).fetchall()
+        return [{"ordinal": r[0], "seq": r[1], "label": r[2], "target_clause": r[3], "status": r[4], "target_ordinal": r[5]}
+                for r in rows]
 
     _BLOCK_COLUMNS = "ordinal, char_start, char_end, block_type, clause, heading_path, role, quality, derived"
 

@@ -77,6 +77,14 @@ this feature have no such fields (`null`) until they are sent again.
 **Status:** by design. **Planned next:** a bulk quote check, a table of contents per document and batch block reads; then intra-document reference
 edges and an obligation index. **Parked:** `match_count` next to `total`, and cross-lingual retrieval.
 
+## References between blocks
+
+**Today:** a parser can send `refs` on a block; SMOS resolves them to blocks of the same document by exact clause match (case, whitespace and one trailing
+period ignored) and returns `refs` and `referenced_by` with the blocks ([parser guide](parser-author-guide.md#rich-blocks)). SMOS does not detect references in
+text, does not match "5.2" to "5.2.1", and does not resolve references to blocks of other documents (use a `cites` link with anchors). Documents ingested before this
+feature show none until they are sent again.
+**Status:** by design.
+
 ## Accepted but ignored fields
 
 **Today:** these ingestion fields are accepted and validated for type, then dropped: `external_handle.source_updated_at`, block `source_anchor`, `schema_version`, `confidence`, `transformer_name`, `transformer_version`,

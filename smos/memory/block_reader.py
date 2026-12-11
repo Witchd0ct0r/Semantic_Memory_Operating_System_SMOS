@@ -34,12 +34,22 @@ def read_blocks(
         wanted = sorted(o for o in asked if o in stored)
         missing = [o for o in asked if o not in stored]
     text = document["text"]
+    refs_by_source: dict[int, dict[int, dict]] = {}
+    referenced_by: dict[int, list[dict]] = {}
+    for row in store.get_block_refs(doc_id):
+        ref = refs_by_source.setdefault(row["ordinal"], {}).setdefault(row["seq"], {
+            "label": row["label"], "target_clause": row["target_clause"], "status": row["status"], "targets": []})
+        if row["target_ordinal"] is not None:
+            ref["targets"].append(row["target_ordinal"])
+            referenced_by.setdefault(row["target_ordinal"], []).append({"ordinal": row["ordinal"], "label": row["label"]})
     blocks = []
     for ordinal in wanted:
         block = dict(stored[ordinal])
         block["length"] = block["char_end"] - block["char_start"]
         if with_text:
             block["text"] = text[block["char_start"]:block["char_end"]]
+        block["refs"] = [refs_by_source.get(ordinal, {})[seq] for seq in sorted(refs_by_source.get(ordinal, {}))]
+        block["referenced_by"] = referenced_by.get(ordinal, [])
         blocks.append(block)
     return {
         "doc_id": doc_id,

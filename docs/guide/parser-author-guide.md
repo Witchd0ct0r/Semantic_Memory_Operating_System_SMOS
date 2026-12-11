@@ -137,11 +137,20 @@ and never checks them against the source: a flag is your parser's claim. What to
 | `table` | Only on `table` blocks: `{"header_rows": 1, "rows": [["Test", "Limit"], ["A", "1"]]}`. Rows must have the same number of cells; repeat the value for merged cells, use `""` for an empty one. |
 | `equation` | Only on `equation` blocks: `{"format": "latex" or "mathml", "source": "E = m c^2"}`. |
 | `figure` | Only on `figure` blocks, and required there: `{"source_ref": {"location": "...", "page": 7, "region": [x0, y0, x1, y1]}, "caption": "...", "description": "..."}`. `description` must say what the figure shows. |
+| `refs` | A list of references the block contains, `[{"label": "see 5.2", "target_clause": "5.2"}]`: the words as printed and the clause they point at (at most 100 per block, neither part blank). See below. |
 
 `text` stays the searchable string and is always required. For a `table` it is your rendering of the table (SMOS does not build it from
 the grid), for an `equation` your plain-text fallback, for a `figure` the caption followed by the description, so the figure can be found by
 search and cited by its block ordinal. A figure's `text` is yours, not the source's: `derived` tells consumers not to quote it as the norm.
 SMOS stores the `source_ref` and never opens it, and stores no image.
+
+**References inside a document.** SMOS does not find "see 5.2" or "Annex E" in your text; you send each one as an entry in the block's `refs`. When the
+document is ingested SMOS matches every `target_clause` against the `clause` of the blocks of the **same document**, after collapsing whitespace,
+ignoring case and one trailing period (so `"5.2."` and `" 5.2 "` both match a block with clause `5.2`, and `5.2` never matches `5.2.1`). The result is
+`resolved` (one block), `ambiguous` (several blocks share the clause) or `unresolved` (none). `GET /api/v1/nodes/{node_id}/blocks` returns each block's
+`refs` (with `status` and `targets`, the block ordinals) and `referenced_by` (which blocks point at it). Give your blocks clauses, or nothing can resolve.
+A reference to another document is a `source_links` entry (see Links), not a `refs` entry. A re-send replaces the references; documents ingested before
+references existed show none until they are sent again.
 
 ```json
 {"block_type": "figure", "clause": "Figure 3", "text": "Figure 3 Limit curve. Line chart, x time in h, y load in N.\n",

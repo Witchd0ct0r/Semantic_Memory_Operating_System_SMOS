@@ -167,6 +167,10 @@ text, so the client never has to decode or count offsets. Select blocks with `or
 about it (`clause`, `heading_path`, `role`, `quality`, `derived`, `details`; see [rich blocks](parser-author-guide.md#rich-blocks)). Ordinals that
 are not stored come back in `missing`; a document ingested before blocks were stored returns an empty `blocks` list.
 
+When the parser supplied references, each block also carries `refs` (`label`, `target_clause`, `status` of `resolved`, `ambiguous` or `unresolved`, and
+`targets`, the ordinals it resolved to) and `referenced_by` (`ordinal` and `label` of the blocks that point at this one), so a "see 5.2" can be followed
+with one more call. Both are empty for documents ingested before references existed.
+
 With `text=false` and no selector the call lists every block without its text, which is the **table of contents** of the document: one row
 per block with its clause, type, length and flags. Reading text always needs a selector; the whole text is `GET /api/v1/nodes/{node_id}/text`.
 `document_hash` and `complete` are returned as for the text endpoint: if `complete` is false the segments do not yet tile the text and

@@ -259,6 +259,27 @@ def _rich_block_columns(conn: sqlite3.Connection) -> None:
         conn.execute(f"ALTER TABLE document_blocks ADD COLUMN {column} {sql_type}")
 
 
+def _block_refs(conn: sqlite3.Connection) -> None:
+    """Version 7: references a parser found in a block, resolved to blocks of the same document by clause.
+
+    One row per reference and matching block (`ambiguous` has several); `target_ordinal` is null when unresolved.
+    Documents ingested before this version have no rows until they are re-sent."""
+    conn.execute("""
+        CREATE TABLE block_refs (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id        TEXT NOT NULL,
+            ordinal       INTEGER NOT NULL,
+            seq           INTEGER NOT NULL,
+            label         TEXT NOT NULL,
+            target_clause TEXT NOT NULL,
+            status        TEXT NOT NULL,
+            target_ordinal INTEGER
+        )
+    """)
+    conn.execute("CREATE INDEX idx_block_refs_source ON block_refs (doc_id, ordinal)")
+    conn.execute("CREATE INDEX idx_block_refs_target ON block_refs (doc_id, target_ordinal)")
+
+
 STORE_MIGRATIONS: list[Migration] = [
     (1, "baseline", _baseline),
     (2, "memories_type_index", _memories_type_index),
@@ -266,4 +287,5 @@ STORE_MIGRATIONS: list[Migration] = [
     (4, "memory_tags", _memory_tags),
     (5, "document_blocks", _document_blocks),
     (6, "rich_block_columns", _rich_block_columns),
+    (7, "block_refs", _block_refs),
 ]
