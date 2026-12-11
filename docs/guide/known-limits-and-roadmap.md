@@ -56,7 +56,7 @@ text) and apply your own threshold; quote text only when it answers the question
 more) or after a single letter that is followed by a lowercase word or number. "etc." and "no." still end a sentence. The guard applies to documents
 ingested or changed from now on; an identical re-send keeps the old segments.
 A long block that stays on one topic used to be cut into fixed 700-character windows, which could end anywhere. It is now cut at sentence ends
-(segments fill up to 800 characters); a sentence over 800 characters is cut at line breaks, and only a single line over 800 characters is cut inside.
+(segments fill up to 700 characters, the old window size); a sentence over 700 characters is cut at line breaks, and only a single line over 700 characters is cut inside.
 **Do now:** re-send a document with `?force=true` to re-cut it ([re-ingesting](parser-author-guide.md#re-ingesting)); this changes segment ids and drops segment summaries and links.
 **Status:** by design.
 

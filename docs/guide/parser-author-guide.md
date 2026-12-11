@@ -60,8 +60,8 @@ SMOS cuts the joined text into **segments**, the units it embeds and returns:
 
 1. Every block is a candidate segment. Block types and heading levels are not used for cutting.
 2. A block longer than **800 characters** is split. SMOS cuts where the topic changes between sentences, and where it does not,
-   it packs **whole sentences** up to 800 characters per segment; a sentence longer than that is cut at line breaks (write one table
-   row or list item per line), and only a single line over 800 characters is cut inside. The pieces become several segments and SMOS
+   it packs **whole sentences** up to about 700 characters per segment; a sentence longer than that is cut at line breaks (write one table
+   row or list item per line), and only a single line over 700 characters is cut inside. The pieces become several segments and SMOS
    adds a **section** node for that block.
 3. A block shorter than **20 characters** is merged into the **previous** segment (a tiny block at the very start is merged into the next one).
 

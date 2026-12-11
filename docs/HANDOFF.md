@@ -29,9 +29,10 @@ history log; git history is the log.
 > (hybrid/repo), `dedupe_blocks` on `/requirement-context`; `POST /verify` (`exact` / `whitespace_normalized` / `not_found` / `derived` / `unknown_block`,
 > whitespace-only normalisation, no Unicode folding). Design `docs/superpowers/specs/2026-12-11-retrieval-fixes-and-verify-design.md`, plan
 > `...plans/2026-12-11-retrieval-fixes-and-verify.md`, record `docs/retrieval-verify-verification.md` (1275 tests; real server 19/19).
-> **Open finding:** coherent long blocks have no similarity valley, so the segmenter falls back to fixed 700-character windows that cut mid-sentence
-> (this, not only "e. g.", is the main source of review item P-5). Fix = pack whole sentences up to 800 characters before the fixed fallback; it
-> changes boundaries of every long block, so it needs a decision and a quality check. **Next:** decide that; then Project 3 (intra-document reference
+> **Finding resolved the same day:** coherent long blocks had no similarity valley, so the segmenter fell back to fixed 700-character windows that cut
+> mid-sentence (the main source of review item P-5). Now packs whole sentences up to 700 characters (then lines, then fixed windows); before/after on a
+> generated corpus: sentence-intact 39% to 100%, row-intact 54% to 100%, recall@5 0.694 to 0.738 (`docs/segment-packing-verification.md`; packing to 800 had
+> lowered recall, so 700). Existing documents need `?force=true` to be re-cut. **Next:** Project 3 (intra-document reference
 > edges, missing-norms report, obligation index). Parked: `match_count`, cross-lingual retrieval. Version still 0.5.0; release is the Governor's call.
 
 ## Session 14 (2026-12-11): rich blocks built on `main`, NOT yet tagged

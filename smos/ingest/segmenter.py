@@ -19,6 +19,10 @@ _MAX_SEGMENT_CHARS = 800
 _MIN_SEGMENT_CHARS = 20
 _FIXED_WINDOW_CHARS = 700
 _SEMANTIC_VALLEY_THRESHOLD = 0.35
+# Oversized chunks are packed with whole sentences up to this size. It equals the old fixed-window size on purpose: packing to the
+# full 800-character limit made segments about 14% larger and lowered recall@5 in the before/after check
+# (docs/segment-packing-verification.md).
+_PACK_TARGET_CHARS = _FIXED_WINDOW_CHARS
 
 _SENTENCE_BOUNDARY_RE = re.compile(r"(?<=[.!?])\s+")
 
@@ -91,11 +95,11 @@ _LINE_RE = re.compile(r"[^\n]*\n|[^\n]+$")
 
 
 def _split_on_lines(text: str, start: int, end: int) -> list[tuple[int, int]]:
-    """Pieces of `text[start:end]` no longer than the segment limit: whole lines, and fixed windows only for a line over the limit."""
+    """Pieces of `text[start:end]` no longer than the packing target: whole lines, and fixed windows only for a line over the target."""
     pieces: list[tuple[int, int]] = []
     for match in _LINE_RE.finditer(text, start, end):
         line_start, line_end = match.span()
-        if line_end - line_start <= _MAX_SEGMENT_CHARS:
+        if line_end - line_start <= _PACK_TARGET_CHARS:
             pieces.append((line_start, line_end))
         else:
             pieces.extend((line_start + s, line_start + e) for s, e in _fixed_size_split(text[line_start:line_end]))
@@ -103,8 +107,8 @@ def _split_on_lines(text: str, start: int, end: int) -> list[tuple[int, int]]:
 
 
 def _pack_spans(text: str) -> list[tuple[int, int]]:
-    """Cut an oversized chunk without cutting inside a sentence: whole sentences are packed greedily up to the segment limit;
-    a sentence over the limit is cut at line breaks, and a line over the limit falls back to fixed windows.
+    """Cut an oversized chunk without cutting inside a sentence: whole sentences are packed greedily up to the packing target (the old fixed-window size, 700 characters);
+    a sentence over the target is cut at line breaks, and a line over the target falls back to fixed windows.
     The spans are contiguous and cover [0, len(text))."""
     n = len(text)
     if n <= _MAX_SEGMENT_CHARS:
@@ -122,7 +126,7 @@ def _pack_spans(text: str) -> list[tuple[int, int]]:
 
     pieces: list[tuple[int, int]] = []
     for start, end in units:
-        if end - start <= _MAX_SEGMENT_CHARS:
+        if end - start <= _PACK_TARGET_CHARS:
             pieces.append((start, end))
         else:
             pieces.extend(_split_on_lines(text, start, end))
@@ -130,7 +134,7 @@ def _pack_spans(text: str) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
     group_start, group_end = pieces[0]
     for start, end in pieces[1:]:
-        if end - group_start <= _MAX_SEGMENT_CHARS:
+        if end - group_start <= _PACK_TARGET_CHARS:
             group_end = end
         else:
             spans.append((group_start, group_end))

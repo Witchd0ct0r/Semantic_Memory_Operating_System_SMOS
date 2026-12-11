@@ -7,6 +7,7 @@ import pytest
 from smos.ingest.contract import ContentBlock, ExternalHandle, IngestionPayload
 from smos.ingest.segmenter import (
     _MAX_SEGMENT_CHARS,
+    _PACK_TARGET_CHARS,
     _build_span_tree,
     _fixed_size_split,
     _flatten_leaves,
@@ -45,14 +46,14 @@ def _tiles(text: str, spans: list[tuple[int, int]]) -> bool:
 def test_coherent_text_is_cut_only_at_sentence_ends() -> None:
     spans = _pack_spans(COHERENT)
     assert len(spans) > 1 and _tiles(COHERENT, spans)
-    assert all(e - s <= _MAX_SEGMENT_CHARS for s, e in spans)
+    assert all(e - s <= _PACK_TARGET_CHARS for s, e in spans)
     assert all(COHERENT[s:e].rstrip().endswith(".") for s, e in spans)
     assert all(COHERENT[s].isupper() for s, _ in spans)
 
 
 def test_packing_fills_up_to_the_limit() -> None:
     first = _pack_spans(COHERENT)[0]
-    assert 700 < first[1] - first[0] <= _MAX_SEGMENT_CHARS
+    assert 600 < first[1] - first[0] <= _PACK_TARGET_CHARS == 700
 
 
 def test_oversized_sentence_is_cut_on_line_breaks() -> None:
@@ -60,7 +61,7 @@ def test_oversized_sentence_is_cut_on_line_breaks() -> None:
     assert len(text) > _MAX_SEGMENT_CHARS
     spans = _pack_spans(text)
     assert len(spans) > 1 and _tiles(text, spans)
-    assert all(text[s:e].endswith("\n") and e - s <= _MAX_SEGMENT_CHARS for s, e in spans)
+    assert all(text[s:e].endswith("\n") and e - s <= _PACK_TARGET_CHARS for s, e in spans)
 
 
 def test_oversized_line_falls_back_to_fixed_windows() -> None:
@@ -74,13 +75,13 @@ def test_only_the_oversized_sentence_is_windowed() -> None:
     assert _tiles(text, spans)
     assert text[spans[0][0]:spans[0][1]].startswith("Short one. ")
     assert text[spans[-1][0]:spans[-1][1]].endswith("Short two.")
-    assert all(e - s <= _MAX_SEGMENT_CHARS for s, e in spans)
+    assert all(e - s <= _PACK_TARGET_CHARS for s, e in spans)
 
 
 def test_tiling_with_unicode_leading_and_trailing_whitespace() -> None:
     text = "  " + "Die Last darf α ≤ 5 N nicht überschreiten, d. h. höchstens fünf Newton. " * 30 + "Ende"
     spans = _pack_spans(text)
-    assert _tiles(text, spans) and all(e - s <= _MAX_SEGMENT_CHARS for s, e in spans)
+    assert _tiles(text, spans) and all(e - s <= _PACK_TARGET_CHARS for s, e in spans)
 
 
 def test_short_and_empty_text() -> None:

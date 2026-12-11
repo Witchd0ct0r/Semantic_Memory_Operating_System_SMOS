@@ -49,5 +49,5 @@ and the doc updates (known limits, parser guide "How blocks become segments").
 ## Designer's calls (check these)
 
 1. Lines are a second fallback level, so tables and lists (rows, items) are not cut mid-row either.
-2. Greedy packing; segments fill up to 800 (were 700 in the fallback), so there are slightly fewer, larger segments.
+2. Greedy packing. ~~Segments fill up to 800.~~ **Changed after the quality check:** the target is 700 (the old window size). Packing to 800 made segments about 14% larger and lowered recall@5 by about 0.03; 700 raised it by about 0.04 on the generated corpus (`docs/segment-packing-verification.md`). The 800 limit still decides whether a chunk needs cutting at all.
 3. Existing documents are not re-cut automatically; use `?force=true`.
