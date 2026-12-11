@@ -1,6 +1,19 @@
 from __future__ import annotations
 
+import pytest
+
 from smos.admin import tokens
+from smos.ingest.adapters.registry import register_adapter, reset_registry
+from smos.ingest.adapters.requirements import RequirementsAdapter
+
+
+@pytest.fixture(autouse=True)
+def _cites_is_a_registered_edge_type():
+    """`cites` comes from the requirements adapter; other tests reset the registry, so register it here."""
+    reset_registry()
+    register_adapter(RequirementsAdapter())
+    yield
+    reset_registry()
 
 
 def _doc(client, h, native_id: str, tags: list[str], links: list[dict] | None = None, system: str = "norms") -> str:

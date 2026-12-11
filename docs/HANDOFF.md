@@ -21,6 +21,17 @@ history log; git history is the log.
 > alignment with its read-only token. Parked from the ledger: multilingual embeddings (SMOS-005, needs evidence), document delete and
 > stable ids (006), batch query (010), Retry-After / quarantine status (007), a `group` key for multi-block clauses.
 
+## Session 16 (2026-12-11): references, missing documents and obligations built on `main`, NOT yet tagged
+
+> Project 3 of the tool-review triage, so the triage is finished apart from the parked items. Built: `GET /missing-documents` (cited but never ingested, with
+> who cites them; `tag`, `edge_type`, paged); `GET /nodes/{id}/obligations` (shall/must/muss/soll... sentences with block, clause, role and exact offsets;
+> computed at request time; `role`, `ordinals`, paged); block `refs` (parser-supplied `label` + `target_clause`), store migration 7 (`block_refs`), exact clause
+> resolution inside one document (`resolved` / `ambiguous` / `unresolved`), `refs` and `referenced_by` on `GET /nodes/{id}/blocks`. SMOS still does not detect
+> references in text. Design `docs/superpowers/specs/2026-12-11-references-missing-documents-obligations-design.md`, plan
+> `...plans/2026-12-11-references-missing-documents-obligations.md`, record `docs/refs-missing-obligations-verification.md` (1307 tests; real server 22/22 incl.
+> the 6 to 7 upgrade). **Next:** the Governor decides the release (rich blocks, retrieval fixes/verify, sentence packing, this, and session 13's SYS.2 work are all
+> unreleased); `?force=true` re-sends to re-cut old documents; the parser brief goes to the parser work. Parked: `match_count`, cross-lingual retrieval.
+
 ## Session 15 (2026-12-11): retrieval fixes, block reads and verify built on `main`, NOT yet tagged
 
 > Project 2 of the tool-review triage. Built: abbreviation-aware sentence split (English/German list) and `POST /documents?force=true` (re-cut an
@@ -97,7 +108,7 @@ history log; git history is the log.
 > Dev-PC micro-benchmark `tests/bench_bm25.py`: roughly 80x faster per query at 5,000 segments and 230x at 25,000 (old vs new), 100,000
 > segments about 1 ms; the Debian effect on throughput (GIL, both cores) is still unmeasured.
 
-> **Latest handoff (read first):** `docs/handoffs/2026-12-11-2200-retrieval-fixes-and-verify-built.md`.
+> **Latest handoff (read first):** `docs/handoffs/2026-12-12-0100-references-missing-obligations-built.md`.
 > **Previous handoff:** `docs/handoffs/2026-12-11-1900-rich-blocks-built-next-retrieval-fixes.md` (rich blocks). Older: `docs/handoffs/2026-11-05-1500-sys2-traceability-built-next-issue-endpoint.md` (the issue-submission endpoint is still queued).
 > Projects 1-6 are implemented. Open: the two Debian checks (`docs/guide-verification.md` section 4), choosing the next project from the
 > debt list in `docs/guide/known-limits-and-roadmap.md`.
