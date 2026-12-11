@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from smos.ingest.adapters.base import DomainAdapter
 from smos.ingest.adapters.registry import all_edge_types
@@ -21,11 +21,48 @@ class ExternalHandle(BaseModel):
     source_updated_at: Optional[datetime] = None
 
 
+class SourceRef(BaseModel):
+    """Opaque pointer to where a figure lives in the original. SMOS stores it and never opens it."""
+    location: str
+    page: Optional[int] = None
+    region: Optional[list[float]] = None
+
+
+class TableDetail(BaseModel):
+    header_rows: int = 0
+    rows: list[list[str]]
+
+
+class EquationDetail(BaseModel):
+    format: Literal["latex", "mathml"]
+    source: str
+
+
+class FigureDetail(BaseModel):
+    source_ref: SourceRef
+    caption: Optional[str] = None
+    description: str
+
+
 class ContentBlock(BaseModel):
-    block_type: Literal["heading", "paragraph", "list", "table"]
+    block_type: Literal["heading", "paragraph", "list", "table", "equation", "figure"]
     text: str
     heading_level: Optional[int] = None
     source_anchor: Optional[str] = None
+    clause: Optional[str] = None
+    heading_path: list[str] = Field(default_factory=list)
+    role: Optional[Literal["normative", "example", "note", "informative"]] = None
+    quality: list[str] = Field(default_factory=list)
+    derived: bool = False
+    table: Optional[TableDetail] = None
+    equation: Optional[EquationDetail] = None
+    figure: Optional[FigureDetail] = None
+
+    @model_validator(mode="after")
+    def _figure_text_is_parser_authored(self) -> "ContentBlock":
+        if self.block_type == "figure":
+            self.derived = True
+        return self
 
 
 class SourceLink(BaseModel):
@@ -70,6 +107,42 @@ def content_hash(full_text: str) -> str:
 _MAX_PAYLOAD_CHARS = 5_000_000
 
 
+def _validate_rich_fields(i: int, block: ContentBlock) -> list[str]:
+    errors: list[str] = []
+    for name in ("table", "equation", "figure"):
+        if getattr(block, name) is not None and block.block_type != name:
+            errors.append(f"blocks[{i}]: {name} details are only allowed on {name} blocks")
+    if any(not entry.strip() for entry in block.quality):
+        errors.append(f"blocks[{i}]: quality entries must not be blank")
+
+    if block.table is not None and block.block_type == "table":
+        rows = block.table.rows
+        if not rows:
+            errors.append(f"blocks[{i}]: table rows must not be empty")
+        elif len({len(row) for row in rows}) != 1 or not rows[0]:
+            errors.append(f"blocks[{i}]: table rows must all have the same number of cells (at least one)")
+        if not 0 <= block.table.header_rows <= len(rows):
+            errors.append(f"blocks[{i}]: table header_rows must be between 0 and the number of rows")
+
+    if block.equation is not None and block.block_type == "equation" and not block.equation.source.strip():
+        errors.append(f"blocks[{i}]: equation.source must not be blank")
+
+    if block.block_type == "figure":
+        if block.figure is None:
+            errors.append(f"blocks[{i}]: figure blocks require figure details")
+        else:
+            if not block.figure.description.strip():
+                errors.append(f"blocks[{i}]: figure.description must not be blank")
+            ref = block.figure.source_ref
+            if not ref.location.strip():
+                errors.append(f"blocks[{i}]: figure.source_ref.location must not be blank")
+            if ref.page is not None and ref.page < 1:
+                errors.append(f"blocks[{i}]: figure.source_ref.page must be 1 or more")
+            if ref.region is not None and len(ref.region) != 4:
+                errors.append(f"blocks[{i}]: figure.source_ref.region must be four numbers [x0, y0, x1, y1]")
+    return errors
+
+
 def validate_payload(payload: IngestionPayload) -> list[str]:
     errors: list[str] = []
 
@@ -79,6 +152,7 @@ def validate_payload(payload: IngestionPayload) -> list[str]:
     for i, block in enumerate(payload.blocks):
         if not block.text.strip():
             errors.append(f"blocks[{i}]: text must not be empty")
+        errors.extend(_validate_rich_fields(i, block))
         if block.block_type == "heading":
             if block.heading_level is None or not (1 <= block.heading_level <= 6):
                 errors.append(f"blocks[{i}]: heading blocks require heading_level in 1..6")
