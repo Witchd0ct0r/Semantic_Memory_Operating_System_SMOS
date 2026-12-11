@@ -67,6 +67,7 @@ user create a replacement. A missing, wrong, revoked, expired or rotated-away to
 | POST | `/api/v1/graph/query` | Walk the graph from an entity or node id |
 | POST | `/api/v1/links` | Create a typed edge between two nodes |
 | GET | `/api/v1/nodes/{node_id}/text` | Byte-exact text of a document or section; documents add `document_hash`, `char_length`, and `include=blocks` |
+| GET | `/api/v1/nodes/{node_id}/obligations` | Sentences with an obligation phrase (shall, must, muss, soll, ...) with block, clause, role and offsets; `role`, `ordinals`, paged |
 | GET | `/api/v1/missing-documents` | Documents that were linked to but never ingested, with who cites them (`tag`, `edge_type`, paged) |
 | GET | `/api/v1/nodes/{node_id}/blocks` | Chosen blocks (`ordinals` or `around`+`radius`) with exact text and rich fields; `text=false` lists all blocks (table of contents) |
 | POST | `/api/v1/verify` | Check quotes against the blocks they cite: `exact`, `whitespace_normalized`, `not_found`, `derived`, `unknown_block` |

@@ -24,6 +24,7 @@ READ_OPERATIONS = {
     ("POST", "/api/v1/verify"),
     ("GET", "/api/v1/nodes/{node_id}/text"),
     ("GET", "/api/v1/nodes/{node_id}/blocks"),
+    ("GET", "/api/v1/nodes/{node_id}/obligations"),
     ("GET", "/api/v1/verbatim/{key}"),
     ("GET", "/api/v1/documents"),
     ("GET", "/api/v1/tags"),

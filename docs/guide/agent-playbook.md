@@ -17,7 +17,9 @@ One page for an agent that has a SMOS URL and a token. Details are in [query-gui
    as the norm's own wording.
 7. **Check that a cited norm is ingested.** A "not found" is only meaningful if the norm is in the store. `GET /api/v1/missing-documents` lists what was
    cited but never ingested; say so when the norm you need is on that list instead of reporting the requirement as uncovered.
-8. **Do not keep secrets in notes.** Everything you store is readable by every token holder.
+8. **Use the obligation list for coverage.** To check "every shall" of a norm, take `GET /api/v1/nodes/{node_id}/obligations` for each of its documents
+   (`role=normative` to skip examples) instead of reading chapters by eye, and verify each sentence you cite.
+9. **Do not keep secrets in notes.** Everything you store is readable by every token holder.
 
 ## Look something up
 

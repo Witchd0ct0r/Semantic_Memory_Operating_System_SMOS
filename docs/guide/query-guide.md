@@ -193,6 +193,21 @@ One to 200 checks per call; the results come back in the same order, each with `
 Only whitespace is normalised. There is no Unicode compatibility folding: a quote written with mathematical-italic letters does **not** match the
 plain letters in the block, which is what keeps a wrong quote from passing. The first occurrence is reported.
 
+## Obligations
+
+`GET /api/v1/nodes/{node_id}/obligations` lists the sentences of a document that state an obligation, so "check every shall" does not mean reading every
+chapter. It scans the stored blocks when you ask, so nothing needs re-ingesting when the phrase list changes.
+
+Phrases (whole words, case-insensitive): English `shall`, `must`, `is to be`, `are to be`, `has to`, `have to`; German `muss`, `müssen`, `soll`,
+`sollen`, `darf nicht`, `dürfen nicht`, `ist zu`, `sind zu` (the last two can also mean "too", so check the sentence). Headings, equations and
+`derived` blocks (parser-written text) are skipped.
+
+Each result has the block `ordinal`, `clause`, `heading_path`, `role`, `block_type`, the exact `sentence`, the `modal` phrase that matched, and
+`char_start` / `char_end` inside the block text, so `block_text[char_start:char_end] == sentence`. Parameters: `role` (repeatable; only blocks with that
+role, so `role=normative` leaves out examples and notes; blocks with no role are excluded when you use it), `ordinals` (comma-separated blocks),
+`limit` (1 to 5000, default 500) and `offset`; `total` counts all. A whole norm is a loop over its documents from `GET /api/v1/documents`. The list is a
+coverage aid, not a verdict: confirm the quote with `POST /api/v1/verify` before you cite it.
+
 ## Missing documents
 
 `GET /api/v1/missing-documents` lists documents that were **cited but never ingested**: every link target (`cites`, `verifies`, ...) that has no document

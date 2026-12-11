@@ -20,6 +20,7 @@ from smos.api.models import (
 from smos.ingest.contract import IngestionPayload
 from smos.memory.block_reader import read_blocks
 from smos.memory.exact_retrieval import reconstruct
+from smos.memory.obligations import find_obligations
 from smos.memory.recall_engine import recall
 from smos.memory.requirement_context import requirement_context
 from smos.memory.schemas import MemoryObject, RetrievedContext
@@ -217,6 +218,17 @@ _MAX_BLOCKS_PER_READ = 200
 _MAX_AROUND_RADIUS = 10
 
 
+def _parse_ordinals(raw: str) -> list[int]:
+    """'3,4,9' -> [3, 4, 9]; 400 for anything that is not comma-separated non-negative integers."""
+    try:
+        values = [int(part) for part in raw.split(",") if part.strip() != ""]
+    except ValueError:
+        raise HTTPException(400, "ordinals must be comma-separated integers")
+    if not values or any(v < 0 for v in values):
+        raise HTTPException(400, "ordinals must be non-negative integers")
+    return values
+
+
 @read.get(
     "/nodes/{node_id}/blocks",
     summary="Read chosen blocks of a document, or list all of them",
@@ -241,12 +253,7 @@ def get_node_blocks(
         raise HTTPException(400, "give either ordinals or around, not both")
     selected: list[int] | None = None
     if ordinals:
-        try:
-            selected = [int(part) for part in ordinals.split(",") if part.strip() != ""]
-        except ValueError:
-            raise HTTPException(400, "ordinals must be comma-separated integers")
-        if not selected or any(o < 0 for o in selected):
-            raise HTTPException(400, "ordinals must be non-negative integers")
+        selected = _parse_ordinals(ordinals)
     elif around is not None:
         if around < 0 or not 0 <= radius <= _MAX_AROUND_RADIUS:
             raise HTTPException(400, f"around must be >= 0 and radius between 0 and {_MAX_AROUND_RADIUS}")
@@ -257,6 +264,33 @@ def get_node_blocks(
     if selected is not None and len(selected) > _MAX_BLOCKS_PER_READ:
         raise HTTPException(400, f"at most {_MAX_BLOCKS_PER_READ} blocks per request")
     result = read_blocks(_store(request), node_id, selected, with_text=text)
+    if result is None:
+        raise HTTPException(404, "node not found, or not a document node")
+    return result
+
+
+@read.get(
+    "/nodes/{node_id}/obligations",
+    summary="List the obligation sentences of a document",
+    description=(
+        "Sentences of a document's stored blocks that contain an obligation phrase: shall, must, is/are to be, has/have to; "
+        "muss, müssen, soll, sollen, darf nicht, dürfen nicht, ist zu, sind zu (whole words, case-insensitive). Each result "
+        "has the block 'ordinal', 'clause', 'heading_path', 'role', 'block_type', the exact 'sentence', the 'modal' phrase "
+        "matched and 'char_start'/'char_end' inside the block text. Headings, equations and derived (parser-written) blocks "
+        "are skipped. 'role' (repeatable) keeps only blocks with that role, 'ordinals' only those blocks. Pages with "
+        "limit (<= 5000) and offset; 'total' counts all. Computed when asked from the stored blocks."
+    ),
+)
+def get_node_obligations(
+    node_id: str,
+    request: Request,
+    role: list[str] = Query(default=[]),
+    ordinals: str = "",
+    limit: int = Query(default=500, ge=1, le=5000),
+    offset: int = Query(default=0, ge=0),
+) -> dict:
+    selected = _parse_ordinals(ordinals) if ordinals else None
+    result = find_obligations(_store(request), node_id, roles=role or None, ordinals=selected, limit=limit, offset=offset)
     if result is None:
         raise HTTPException(404, "node not found, or not a document node")
     return result
