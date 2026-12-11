@@ -316,6 +316,29 @@ def get_documents(
 
 
 @read.get(
+    "/missing-documents",
+    summary="List documents that were cited but never ingested",
+    description=(
+        "Link targets (cites, verifies, ...) that have no document yet: one row per missing document with its external "
+        "handle, 'cite_count' and 'cited_by' (the citing documents with the edge type and, when the link carried one, the "
+        "clause). Most cited first. 'tag' (repeatable, all must be on the citing document) and 'edge_type' narrow which "
+        "citations count; a row with none left is dropped. Pages with limit (<= 500) and offset; 'total' counts all rows. "
+        "A document stops being listed as soon as it is ingested."
+    ),
+)
+def get_missing_documents(
+    request: Request,
+    tag: list[str] = Query(default=[]),
+    edge_type: str = "",
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> dict:
+    total, documents = _store(request).list_missing_documents(
+        tags=tuple(tag), edge_type=edge_type, limit=limit, offset=offset)
+    return {"total": total, "documents": documents}
+
+
+@read.get(
     "/tags",
     summary="List tags with item counts",
     description=(

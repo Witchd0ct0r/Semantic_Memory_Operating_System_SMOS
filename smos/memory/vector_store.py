@@ -459,6 +459,42 @@ class VectorStore:
             })
         return len(matched), matched[offset:offset + limit]
 
+    def list_missing_documents(
+        self, tags: tuple[str, ...] = (), edge_type: str = "", limit: int = 100, offset: int = 0
+    ) -> tuple[int, list[dict]]:
+        """(total, one page) of documents that were linked to but never ingested: placeholder `document` nodes with
+        at least one incoming edge, most cited first. A citation counts only when its citing document is ingested, carries
+        every tag in `tags` (its domain_tags plus `doctype:<type>`, as in `list_documents`) and, when `edge_type` is set,
+        the edge has that type; a row with no counted citation is dropped."""
+        with self._lock:
+            rows = self._db.execute("SELECT id, name, metadata FROM graph_nodes WHERE type = 'document'").fetchall()
+        nodes = {doc_id: (name, json.loads(raw) if raw else {}) for doc_id, name, raw in rows}
+        missing: list[dict] = []
+        for doc_id, (name, meta) in nodes.items():
+            if not meta.get("placeholder"):
+                continue
+            cited_by = []
+            for edge in self.graph.get_edges(doc_id, "in", [edge_type] if edge_type else None):
+                citing = nodes.get(edge["source_id"])
+                if citing is None or citing[1].get("placeholder"):
+                    continue
+                citing_type = citing[1].get("doc_type")
+                citing_tags = list(citing[1].get("domain_tags") or []) + ([f"doctype:{citing_type}"] if citing_type else [])
+                if any(t not in citing_tags for t in tags):
+                    continue
+                cited_by.append({
+                    "doc_id": edge["source_id"], "doc_name": citing[0], "edge_type": edge["edge_type"],
+                    "clause": (edge["metadata"] or {}).get("clause"),
+                })
+            if cited_by:
+                missing.append({
+                    "external_handle": {"system": meta.get("system"), "native_id": meta.get("native_id") or name},
+                    "name": name, "cite_count": len(cited_by), "cited_by": cited_by,
+                })
+        missing.sort(key=lambda row: (-row["cite_count"], str(row["external_handle"]["native_id"]),
+                                      str(row["external_handle"]["system"])))
+        return len(missing), missing[offset:offset + limit]
+
     def get_document_hashes(self, doc_ids: list[str]) -> dict[str, str]:
         """Ingest content hash per document id (the version marker offsets are valid for)."""
         wanted = list(dict.fromkeys(doc_ids))

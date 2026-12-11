@@ -15,7 +15,9 @@ One page for an agent that has a SMOS URL and a token. Details are in [query-gui
 6. **Verify before you cite.** Send every quote you will show as evidence through `POST /api/v1/verify` with the block it came from. Cite
    it only when the status is `exact`, say so when it is `whitespace_normalized`, and never present a `derived` block (a figure description)
    as the norm's own wording.
-7. **Do not keep secrets in notes.** Everything you store is readable by every token holder.
+7. **Check that a cited norm is ingested.** A "not found" is only meaningful if the norm is in the store. `GET /api/v1/missing-documents` lists what was
+   cited but never ingested; say so when the norm you need is on that list instead of reporting the requirement as uncovered.
+8. **Do not keep secrets in notes.** Everything you store is readable by every token holder.
 
 ## Look something up
 

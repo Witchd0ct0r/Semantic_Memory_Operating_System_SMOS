@@ -193,6 +193,16 @@ One to 200 checks per call; the results come back in the same order, each with `
 Only whitespace is normalised. There is no Unicode compatibility folding: a quote written with mathematical-italic letters does **not** match the
 plain letters in the block, which is what keeps a wrong quote from passing. The first occurrence is reported.
 
+## Missing documents
+
+`GET /api/v1/missing-documents` lists documents that were **cited but never ingested**: every link target (`cites`, `verifies`, ...) that has no document
+yet. Use it before you rely on a norm, and to tell the people who feed SMOS what is still to be ingested.
+
+Parameters: `tag` (repeatable; the citing document must carry all of them, so `tag=norm:ABC` means "cited by something in that norm"), `edge_type`
+(only citations of that type), `limit` (1 to 500, default 100) and `offset`. Each row has `external_handle` (`system`, `native_id`), `name`,
+`cite_count` and `cited_by`: the citing documents with `doc_id`, `doc_name`, `edge_type` and the `clause` the link carried, if any. The most cited come
+first; `total` counts all rows. A document disappears from the list as soon as it is ingested, with no other action.
+
 ## Following links
 
 `POST /api/v1/graph/query` with `{"term": "<doc_id>", "max_hops": 2}` (`max_hops` 1 to 6, default 2) returns nodes with `type`

@@ -27,6 +27,7 @@ READ_OPERATIONS = {
     ("GET", "/api/v1/verbatim/{key}"),
     ("GET", "/api/v1/documents"),
     ("GET", "/api/v1/tags"),
+    ("GET", "/api/v1/missing-documents"),
 }
 OPEN_OPERATIONS = {("GET", "/api/v1/health")}
 
