@@ -18,6 +18,17 @@ agent needs the *right* passages (with their links and citations) rather than a 
   (`depends_on`, `parent_of`, `cites`, …).
 - **Requirement evidence.** `POST /requirement-context` gathers linked items, similar items,
   relevant standard clauses and coverage facts for a requirement. It gives no verdict.
+- **Structure the parser can state.** A block can carry its clause, heading path, role
+  (normative, example, note), quality flags, a table grid, an equation, a figure (a pointer to
+  where it lives in the source plus a described summary: no image is stored) and references to
+  other clauses. SMOS stores them, returns them, and never extracts or repairs anything itself.
+- **Reading and proving.** `GET /nodes/{id}/blocks` returns chosen blocks with their exact text
+  (and, without text, a table of contents); `POST /verify` checks quotes against the blocks they
+  cite (`exact`, `whitespace_normalized`, `not_found`, `derived`).
+- **Coverage aids.** `GET /nodes/{id}/obligations` lists the shall / must / muss / soll sentences of
+  a document; `GET /missing-documents` lists what was cited but never ingested.
+- **Shaped results.** `dedupe_blocks`, `segments_only`, `compact` and `block_text` on `/query` and
+  `/recall` keep hits short and one-per-block.
 - **Caller-supplied summaries.** Send them with the document or attach them later to any node.
 - **Token authentication.** Tokens are issued through one-time invitation links; the
   admin dashboard shows each token's usage.
@@ -52,9 +63,13 @@ admin session). Start with the [guide](docs/guide/README.md); the endpoint summa
 
 ## Status
 
-SMOS 0.3 is a standalone service: no built-in AI and no MCP server, Docker packaging, a metrics
-dashboard and self-update from GitHub Releases are done. The guide for parser authors, agents and
-people reporting problems is in [docs/guide/](docs/guide/README.md). Project state and next steps:
+SMOS 0.6 is a standalone service: no built-in AI and no MCP server, Docker packaging, a metrics
+dashboard, a benchmark page, backup and pentest mode, and self-update from GitHub Releases are done.
+Since 0.5 it also has scoped retrieval and listings, and since 0.6 rich blocks, block reads, quote
+verification, obligations and missing-document reports, and segments that end at sentence ends
+instead of at fixed windows. The guide for parser authors, agents and people reporting problems is
+in [docs/guide/](docs/guide/README.md); parser authors start with the
+[parser brief](docs/guide/parser-brief-rich-blocks.md). Project state and next steps:
 [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Tests

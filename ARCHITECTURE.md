@@ -1,9 +1,11 @@
 # SMOS Architecture Analysis
 
-> Architecture of SMOS 0.2 (standalone service). The built-in generative AI and the MCP
+> Architecture of SMOS 0.6 (standalone service). The built-in generative AI and the MCP
 > server are gone: SMOS stores exact text, retrieves it, and returns any summary a caller
 > supplied. Everything is reached through the authenticated HTTP API in `smos/api`.
-> Design record: `docs/superpowers/specs/2026-10-28-standalone-core-design.md`.
+> Design record: `docs/superpowers/specs/2026-10-28-standalone-core-design.md`. Later design
+> records are in `docs/superpowers/specs/` (rich blocks, retrieval fixes and verify, sentence
+> packing, references / missing documents / obligations).
 
 ---
 
@@ -67,9 +69,18 @@ HTTP client → bearer-token check
        ├─ final sort: (rrf_score, term_overlap) — RRF is the primary key,
        │    term overlap only breaks ties between equal/near-equal RRF scores
        │
-       └─ to_retrieved_context(top_k, store)
+       ├─ optional shaping, on the sorted list BEFORE the offset/k slice (0.6):
+       │    segments_only → drop hits without a doc_id;  dedupe_blocks → keep the best hit per
+       │    (doc_id, block), found with store.block_containing(). When either is on, the candidate
+       │    pool and the RRF top_k are widened ×5 so a page stays full.
+       │
+       └─ to_retrieved_context(top_k, store, compact, block_text)
             ├─ exact stored text for each hit
             ├─ store.get_summaries(ids) → caller-supplied summary (null when none)
+            ├─ metadata block_*: the parser block the hit sits in (ordinal, range, type, clause,
+            │    heading_path, role, quality, derived); null for notes and pre-0.5 documents
+            ├─ compact → null the repeated section/document summaries, drop tier/timestamp/source_ids
+            ├─ block_text → metadata.block_text via block_reader.read_blocks (one rebuild per document)
             └─ confidence = 1 - mean(distance)/2, clamped; mode = extractive | uncertain
 
 Return: RetrievedContext {results[{id, content, summary, summary_source, score, metadata}],
@@ -84,15 +95,25 @@ Return: RetrievedContext {results[{id, content, summary, summary_source, score, 
 Documents that must be stored **exactly** and **linked** bypass the lossy summary path:
 
 ```
-HTTP client → POST /api/v1/documents (body = IngestionPayload)
+HTTP client → POST /api/v1/documents[?force=true] (body = IngestionPayload)
   ├─ pydantic validation                     (type/schema error → HTTP 422, not quarantined)
-  └─ do_ingest_document_schema(payload, store, adapter=None)   [tools/ingest_tools.py]
+  └─ do_ingest_document_schema(payload, store, adapter=None, force=False)   [tools/ingest_tools.py]
        ├─ validate_payload()  — errors → quarantine_payload() → {"status":"quarantined", ...}
+       │    (block-level rules: heading levels, table grids, equation/figure details, refs, size cap
+       │     that also counts rich text)
        ├─ doc_id = sha1("system:native_id")[:16]          (idempotent upsert key)
-       ├─ blocks_to_full_text() → full_text + block spans;  content_hash
+       ├─ blocks_to_full_text() → full_text + block spans;  content_hash (of the text only)
        ├─ checkpoint: complete or changed content → delete_document_segments() (re-sync);
-       │              in-progress with same hash → resume
-       ├─ build_span_tree(): structural (the payload's own block spans) → semantic → size-fit
+       │              in-progress with same hash → resume;  unchanged re-send → _refresh_unchanged
+       │              (keeps segment ids; refreshes blocks, refs, node, links, summary) unless force=true
+       ├─ build_span_tree(): structural (the payload's own block spans) → semantic valleys →
+       │    _pack_spans for what is still over 800 characters (0.6): whole sentences packed up to 700
+       │    characters (abbreviation-aware _split_sentences), a sentence over 700 cut at line breaks,
+       │    a single line over 700 cut into fixed windows. Spans tile the text exactly.
+       ├─ save_blocks(): document_blocks rows (ordinal, range, type, clause, heading_path, role,
+       │    quality, derived, details JSON) — written from the payload, never from the segmenter
+       ├─ save_block_refs(resolve_refs()): block_refs rows, each parser-supplied ref matched to the
+       │    same document's block clauses (resolved | ambiguous | unresolved)
        ├─ graph.upsert_node(doc_id, "document", name, metadata{domain_tags, doc_type, system,
        │                                                      native_id, metadata})
        ├─ store_batch(segments) in chunks of 64, tags = domain_tags + "doctype:<doc_type>",
@@ -144,6 +165,48 @@ HTTP client → POST /api/v1/requirement-context {text|doc_id|system+native_id, 
 Return: {query, linked, peers, normative, coverage, truncated}   — no model call anywhere
 ```
 
+### 1.5 Block Read Path — `GET /api/v1/nodes/{id}/blocks`  (0.6)
+
+```
+HTTP client → GET /nodes/{id}/blocks?ordinals=3,4 | around=5&radius=2 | text=false
+  └─ read_blocks(store, doc_id, ordinals, with_text)   [memory/block_reader.py]
+       ├─ graph node must be a `document` (else 404)
+       ├─ reconstruct(store, doc_id) → text, complete, document_hash   (one rebuild per call)
+       ├─ document_blocks rows → selected blocks; text = text[char_start:char_end]
+       └─ block_refs rows → refs (grouped per reference, with target ordinals) and referenced_by
+
+Return: {doc_id, document_hash, char_length, complete, blocks[], missing[], block_count}
+```
+
+`read_blocks` is the one place that slices stored text by block. `block_text` on hits, `POST /verify`
+and `GET /nodes/{id}/obligations` all read through it, so they agree character for character.
+
+### 1.6 Verify Path — `POST /api/v1/verify`  (0.6)
+
+```
+HTTP client → POST /verify {checks:[{doc_id, ordinal, quote}]}   (1 to 200)
+  └─ verify_quotes(store, checks)   [memory/verify.py]
+       ├─ group by document; read_blocks once per document
+       ├─ unknown document / no stored blocks / unknown ordinal / incomplete text → unknown_block
+       ├─ derived block (a figure description) → derived, never evidence of the source's wording
+       ├─ block_text.find(quote) → exact (+ range inside the block)
+       ├─ else collapse whitespace runs on both sides → whitespace_normalized (+ range in the original)
+       └─ else not_found          (whitespace only: no Unicode compatibility folding)
+```
+
+### 1.7 Derived Views — obligations and missing documents  (0.6)
+
+Both are computed from stored data when asked; nothing extra is stored.
+
+- `GET /nodes/{id}/obligations` — `find_obligations()` [memory/obligations.py]: for each block that is
+  not a heading, equation or derived, split into sentences (the same abbreviation-aware splitter) and
+  return those matching an English or German obligation phrase (whole words), with block, clause, role
+  and offsets inside the block text.
+- `GET /missing-documents` — `VectorStore.list_missing_documents()`: graph `document` nodes marked
+  `placeholder` (link targets never ingested) with at least one incoming edge, with the citing
+  documents; filters by the citing document's tags and by edge type; a document leaves the list the
+  moment it is ingested, because ingest overwrites the placeholder node.
+
 ---
 
 ## 2. Lock Contention Map
@@ -169,7 +232,13 @@ Return: {query, linked, peers, normative, coverage, truncated}   — no model ca
 Not a failure: retrieval returns the exact stored text and `summary: null`. Nothing is synthesized to fill the gap, so results stay trustworthy; the parser decides whether summaries exist.
 
 ### Newer or failed schema
-`run_migrations` (storage/migrations.py) refuses to open a data directory whose `schema_version` is newer than the code (`SchemaTooNewError`). Pending migrations run in one transaction after a file backup (`metadata.db.bak-v<N>`); a failure rolls the database back untouched.
+`run_migrations` (storage/migrations.py) refuses to open a data directory whose `schema_version` is newer than the code (`SchemaTooNewError`). Pending migrations run in one transaction after a file backup (`metadata.db.bak-v<N>`); a failure rolls the database back untouched. Store migrations: 1 baseline, 2 memories type index, 3 graph tables, 4 `memory_tags`, 5 `document_blocks`, 6 rich block columns (nullable), 7 `block_refs`.
+
+### Document ingested before a feature existed
+Not an error. A document ingested before 0.5.0 has no stored blocks (hits show null `block_*`, `GET /nodes/{id}/blocks` returns an empty list, `verify` answers `unknown_block`); one ingested before 0.6 has null rich fields, no references and its old segment cuts. A re-send fills the blocks and fields; `?force=true` also re-cuts the segments (new segment ids, segment summaries and links dropped).
+
+### Incomplete document text
+While a document is mid-ingest its segments do not tile the text. `read_blocks` passes `complete: false` through, `verify` reports `unknown_block` (`incomplete document`) instead of guessing, and offsets must not be trusted.
 
 ### FAISS index corrupted
 `_load_or_create_index()` catches the read error and returns a fresh empty index. `_rebuild_index_if_stale()` detects the divergence (FAISS count = 0, SQLite count = n) and re-embeds all rows from SQLite in batches of 256. SQLite is the authoritative store — full recovery on next startup.
@@ -254,6 +323,20 @@ These were identified during self-analysis and are tracked for future releases.
    oracle and `tests/test_bm25_equivalence.py` compares the two on random corpora and operation sequences.
    `tests/bench_bm25.py` measures old against new.
 
+### Added with 0.6
+
+13. **Block reads rebuild the document text per request.** `read_blocks` (so `GET /nodes/{id}/blocks`, `block_text`, `verify`
+    and `obligations`) runs `reconstruct()` once per distinct document: all of its segments are fetched and joined. Fine for
+    chapters; a call that spans many large documents is slower, and `k` is capped at 100. Caching the rebuilt text per
+    `document_hash` would remove it.
+14. **`list_missing_documents` scans every document node** and the incoming edges of each placeholder in Python. Not measured on
+    a large store.
+15. **Sentence packing is greedy and only as good as the sentence splitter.** A single line over 700 characters is still cut into fixed
+    windows, and the splitter is rule-based (a small English/German abbreviation list), so an unlisted abbreviation can still end a
+    sentence early. Packing to 800 characters lowered recall in the generated-corpus check, hence 700 (`docs/segment-packing-verification.md`).
+16. **References and clauses are only as good as the parser.** SMOS resolves `refs` by exact normalised clause inside one document and does not
+    detect references in text; blocks without a clause never match.
+
 ### Added with Phase 5 / requirements work
 
 11. **NEW (Phase 5 / requirements) — bounded candidate pool for `peers`/`normative`**
@@ -283,6 +366,8 @@ These were identified during self-analysis and are tracked for future releases.
 - **Batch operations** — `delete_batch`, `update_tiers_batch` reduce lock acquisitions.
 - **Lifecycle guard** — `_running` non-blocking acquire prevents cycle pile-up under insert pressure.
 - **Versioned storage** — numbered forward-only migrations with a pre-upgrade backup and all-or-nothing rollback.
+- **Provable quotes** — blocks are stored from the parser's own payload, one reader slices them, and `verify` reports exactly how a quote matched
+  (exact, whitespace only, or not at all) and refuses parser-written text as evidence.
 - **WAL mode** — allows SQLite readers during writes; reduces metadata-read lock pressure.
 - **BM25 hybrid retrieval (Phase 1)** — Reciprocal Rank Fusion over FAISS vector search
   and BM25 (Okapi scoring) fixes exact-term queries (function names, error codes, identifiers)
