@@ -107,6 +107,19 @@ def content_hash(full_text: str) -> str:
 _MAX_PAYLOAD_CHARS = 5_000_000
 
 
+def _block_chars(block: ContentBlock) -> int:
+    """Characters a block contributes to the payload cap: its text plus every rich field that carries text."""
+    total = len(block.text) + len(block.clause or "") + sum(len(h) for h in block.heading_path)
+    total += sum(len(q) for q in block.quality)
+    if block.table is not None:
+        total += sum(len(cell) for row in block.table.rows for cell in row)
+    if block.equation is not None:
+        total += len(block.equation.source)
+    if block.figure is not None:
+        total += len(block.figure.description) + len(block.figure.caption or "") + len(block.figure.source_ref.location)
+    return total
+
+
 def _validate_rich_fields(i: int, block: ContentBlock) -> list[str]:
     errors: list[str] = []
     for name in ("table", "equation", "figure"):
@@ -176,7 +189,7 @@ def validate_payload(payload: IngestionPayload) -> list[str]:
         if "," in tag:
             errors.append(f"domain_tags[{i}]: must not contain ','")
 
-    total_chars = sum(len(b.text) for b in payload.blocks)
+    total_chars = sum(_block_chars(b) for b in payload.blocks)
     if total_chars > _MAX_PAYLOAD_CHARS:
         errors.append(f"payload: total block text {total_chars} exceeds max {_MAX_PAYLOAD_CHARS}")
 

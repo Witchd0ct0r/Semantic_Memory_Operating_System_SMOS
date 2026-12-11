@@ -21,6 +21,20 @@ history log; git history is the log.
 > alignment with its read-only token. Parked from the ledger: multilingual embeddings (SMOS-005, needs evidence), document delete and
 > stable ids (006), batch query (010), Retry-After / quarantine status (007), a `group` key for multi-block clauses.
 
+## Session 14 (2026-12-11): rich blocks built on `main`, NOT yet tagged
+
+> Trigger: a tool review from a lifetime-elicitation run (23 requirements from one standard): verbatim retrieval held, but formulas arrived
+> garbled, tables flattened, no block had a clause number, and charts could not be represented. Triage: three projects. **Project 1 is built:**
+> a block may carry `clause`, `heading_path`, `role`, `quality`, `derived`, and `table` (cell grid), `equation` (latex/mathml) or `figure`
+> (`source_ref` pointer, caption, parser-written description; SMOS stores no image, figures are always `derived`). Store migration 6 adds
+> nullable columns to `document_blocks`; hits carry the scalar fields as `block_clause`, `block_heading_path`, `block_role`, `block_quality`,
+> `block_derived`; `include=blocks` returns everything incl. `details`. Design `docs/superpowers/specs/2026-12-11-rich-blocks-design.md`,
+> plan `...plans/2026-12-11-rich-blocks.md`, record `docs/rich-blocks-verification.md` (real server on an upgraded 0.5.0 store: 15/15),
+> parser brief `docs/guide/parser-brief-rich-blocks.md`. **Next:** Project 2 = retrieval fixes (abbreviation-aware segmenter, `dedupe_blocks`,
+> `segments_only`, compact output) plus `verify` (bulk quote check), per-document toc, batch block read; Project 3 = intra-document reference
+> edges, missing-norms report, obligation (shall/must) index. **Parked:** `match_count` beside `total`, cross-lingual retrieval (SMOS-005).
+> Not in this repo: `smos.py` / the `smos-readonly` skill (encoding, session log, SKILL.md notes). Version is still 0.5.0; release is the Governor's call.
+
 ## Session 13 (2026-11-05): SYS.2 traceability support, built on `main`, NOT yet tagged
 
 > From the tool-user pipeline's phase-2 ledger. SYS.2 verification requirements will reach SMOS through Codebeamer and a future parser
@@ -69,8 +83,8 @@ history log; git history is the log.
 > Dev-PC micro-benchmark `tests/bench_bm25.py`: roughly 80x faster per query at 5,000 segments and 230x at 25,000 (old vs new), 100,000
 > segments about 1 ms; the Debian effect on throughput (GIL, both cores) is still unmeasured.
 
-> **Latest handoff (read first):** `docs/handoffs/2026-11-05-1500-sys2-traceability-built-next-issue-endpoint.md`.
-> **Previous handoff:** `docs/handoffs/2026-11-04-1210-v0-5-0-published-scoped-retrieval.md` (v0.5.0 published).
+> **Latest handoff (read first):** `docs/handoffs/2026-12-11-1900-rich-blocks-built-next-retrieval-fixes.md`.
+> **Previous handoff:** `docs/handoffs/2026-11-05-1500-sys2-traceability-built-next-issue-endpoint.md` (SYS.2 traceability; the issue-submission endpoint is still queued).
 > Projects 1-6 are implemented. Open: the two Debian checks (`docs/guide-verification.md` section 4), choosing the next project from the
 > debt list in `docs/guide/known-limits-and-roadmap.md`.
 

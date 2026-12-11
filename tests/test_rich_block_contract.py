@@ -138,3 +138,14 @@ def test_blank_quality_entry_rejected() -> None:
 def test_bad_role_rejected_by_model() -> None:
     with pytest.raises(ValidationError):
         ContentBlock(block_type="paragraph", text="x", role="shouting")
+
+
+def test_payload_size_cap_counts_rich_details() -> None:
+    from smos.ingest import contract
+
+    cell = "x" * 1000
+    big_table = _table(text="t\n", table=TableDetail(rows=[[cell] * 10] * 600))      # 6,000,000 characters in cells only
+    errors = _errors(big_table)
+    assert any(e.startswith("payload:") and str(contract._MAX_PAYLOAD_CHARS) in e for e in errors)
+    big_figure = _figure(text="f\n", figure={"description": "d" * (contract._MAX_PAYLOAD_CHARS + 1)})
+    assert any(e.startswith("payload:") for e in _errors(big_figure))
