@@ -187,7 +187,8 @@ derive its `doc_id` with `sha1("system:native_id")[:16]`.
 ```
 
 Give a draft `text`, or a stored item (`doc_id`, or `system` + `native_id`), or both. Optional: `level`, `domain_tags` (peers must share
-one), `normative_tags`, `declared_links`, `token_budget` (at least 100, default 4000), `k_per_section` (1 to 50, default 5).
+one), `normative_tags`, `declared_links`, `token_budget` (at least 100, default 4000), `k_per_section` (1 to 50, default 5), `dedupe_blocks` (default false; keeps one normative item per parser block, so one
+long clause cannot fill the whole section).
 The answer has `linked` (declared links, including `verifies` in both directions), `peers`, `normative` (each item: `doc_id`, `segment_id`, `doc_name`, `text`, `score`, `reason`, `clause`,
 `source_kind`, `hops`, `path`, `clipped`; normative items also `anchors` (each with `status` current / stale / unverified), `doc_tags` and
 `edition_status`, the document's own `status:<x>` tag read at query time, so a cited edition shows as `superseded` once it is tagged so), `coverage` (counts and `unresolved_links`) and `truncated`. In the real run a draft

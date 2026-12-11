@@ -330,6 +330,7 @@ def post_requirement_context(body: RequirementContextIn, request: Request) -> di
         native_id=body.native_id, level=body.level, domain_tags=body.domain_tags,
         normative_tags=body.normative_tags, declared_links=body.declared_links or None,
         token_budget=body.token_budget, k_per_section=body.k_per_section,
+        dedupe_blocks=body.dedupe_blocks,
     )
     if "error" in result:
         status = 404 if result["error"].startswith("no ingested item") else 400

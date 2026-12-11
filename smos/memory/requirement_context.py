@@ -216,13 +216,29 @@ def _normative_items(
     candidates: list[dict],
     cites: list[dict],
     normative_tags: list[str],
+    dedupe_blocks: bool = False,
 ) -> list[dict]:
     """Explicitly cited documents first (best-matching segments, falling back
     to the document's first segment), then semantic matches from segments
-    tagged doctype:legal / doctype:standard, optionally scoped by tags."""
+    tagged doctype:legal / doctype:standard, optionally scoped by tags.
+    With `dedupe_blocks` only the first item of each parser block is kept."""
     items: list[dict] = []
     seen_segments: set[str] = set()
+    seen_blocks: set[tuple[str, int]] = set()
     cited_docs: set[str] = set()
+
+    def _repeats_block(doc_id: str, record: dict) -> bool:
+        if not dedupe_blocks:
+            return False
+        start = (record.get("metadata") or {}).get("char_start")
+        block = store.block_containing(doc_id, start) if start is not None else None
+        if block is None:
+            return False
+        key = (doc_id, block["ordinal"])
+        if key in seen_blocks:
+            return True
+        seen_blocks.add(key)
+        return False
 
     for cite in cites:
         target_id = cite["target_id"]
@@ -239,6 +255,8 @@ def _normative_items(
             first = store.get_segment_by_ordinal(target_id, 0)
             own = [{**first, "score": None}] if first else []
         for record in own:
+            if _repeats_block(target_id, record):
+                continue
             seen_segments.add(record["id"])
             items.append({
                 "id": target_id,
@@ -271,6 +289,8 @@ def _normative_items(
         document_id = meta.get("doc_id")
         node = store.graph.get_node(document_id) if document_id else None
         if node is None or _placeholder(node):
+            continue
+        if _repeats_block(document_id, record):
             continue
         doc_tags, edition_status = _doc_status(node)
         items.append({
@@ -305,6 +325,7 @@ def requirement_context(
     declared_links: Optional[list[dict]] = None,
     token_budget: int = _DEFAULT_TOKEN_BUDGET,
     k_per_section: int = _DEFAULT_K,
+    dedupe_blocks: bool = False,
 ) -> dict:
     """Sectioned, exact-text evidence for judging a requirement. Input is a
     stored item (`doc_id`, or `system` + `native_id`) and/or a draft `text`.
@@ -428,7 +449,7 @@ def requirement_context(
     peers, peers_truncated = _fit(peer_items[:k], section_budget)
 
     normative_all = _normative_items(
-        store, candidates, stored_cites + declared_cites, list(normative_tags or [])
+        store, candidates, stored_cites + declared_cites, list(normative_tags or []), dedupe_blocks
     )
     normative, normative_truncated = _fit(normative_all[:k], section_budget)
 

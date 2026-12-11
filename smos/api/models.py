@@ -86,6 +86,7 @@ class RequirementContextIn(BaseModel):
     )
     token_budget: int = Field(default=4000, ge=100)
     k_per_section: int = Field(default=5, ge=1, le=50)
+    dedupe_blocks: bool = Field(default=False, description="Normative section: keep only one item per parser block.")
 
 
 class VerbatimIn(BaseModel):
