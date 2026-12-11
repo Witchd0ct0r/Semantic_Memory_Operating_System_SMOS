@@ -212,11 +212,12 @@ def put_node_summary(node_id: str, body: SummaryIn, request: Request) -> dict:
         "external_handle, optional source_links, domain_tags, doc_type and summary). "
         "Re-sending the same external_handle is an idempotent upsert. A payload that parses "
         "but breaks content rules is quarantined: status 'quarantined' with the error list, "
-        "HTTP 200, so the parser can inspect and resend."
+        "HTTP 200, so the parser can inspect and resend. force=true rebuilds an unchanged document with the "
+        "current segmenter: segment ids change and segment summaries and links are dropped."
     ),
 )
-def post_document(body: IngestionPayload, request: Request) -> dict:
-    return do_ingest_document_schema(body, _store(request))
+def post_document(body: IngestionPayload, request: Request, force: bool = False) -> dict:
+    return do_ingest_document_schema(body, _store(request), force=force)
 
 
 @read.get(

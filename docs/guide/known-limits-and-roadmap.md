@@ -50,6 +50,14 @@ text) and apply your own threshold; quote text only when it answers the question
 **Do now:** use `/graph/query` from a `doc_id` to see declared links, and `/requirement-context` for evidence grouped by reason.
 **Status:** future.
 
+## Sentence splitting and abbreviations
+
+**Today:** the segmenter no longer ends a sentence after common English and German abbreviations ("e. g.", "i. e.", "z. B.", "approx.", "bzw." and a few
+more) or after a single letter that is followed by a lowercase word or number. "etc." and "no." still end a sentence. The guard applies to documents
+ingested or changed from now on; an identical re-send keeps the old segments.
+**Do now:** re-send a document with `?force=true` to re-cut it ([re-ingesting](parser-author-guide.md#re-ingesting)); this changes segment ids and drops segment summaries and links.
+**Status:** by design.
+
 ## Segments follow blocks and size, not headings
 
 **Today:** blocks under 20 characters merge into the previous segment (a tiny FIRST block merges into the next one), blocks over 800 characters are split, and `block_type` /

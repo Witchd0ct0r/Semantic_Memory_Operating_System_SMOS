@@ -39,8 +39,38 @@ def _fits(text: str) -> bool:
     return len(text) <= _MAX_SEGMENT_CHARS
 
 
+# A period after one of these (English and German) does not end a sentence. "etc." and "no." are left out on
+# purpose: they often do end one.
+_ABBREVIATIONS = frozenset({
+    "e.g", "i.e", "z.b", "d.h", "u.a", "approx", "cf", "vs", "fig", "tab", "nr", "bzw", "ca", "usw",
+    "vgl", "abs", "bspw", "sog", "ggf", "inkl", "evtl",
+})
+
+
+def _is_abbreviation_boundary(text: str, match: "re.Match[str]") -> bool:
+    """True when the whitespace at `match` follows an abbreviation rather than the end of a sentence."""
+    start = match.start()
+    if text[start - 1] != ".":
+        return False
+    token_start = start
+    while token_start > 0 and not text[token_start - 1].isspace():
+        token_start -= 1
+    token = text[token_start:start].rstrip(".").lower()
+    if token in _ABBREVIATIONS:
+        return True
+    if len(token) != 1 or not token.isalpha():
+        return False
+    # "e. g." / "z. B.": a single letter followed by a lowercase word, a number, or another single letter and a period
+    end = match.end()
+    next_end = end
+    while next_end < len(text) and not text[next_end].isspace():
+        next_end += 1
+    following = text[end:next_end]
+    return bool(following) and (following[0].islower() or following[0].isdigit() or (len(following) == 2 and following[0].isalpha() and following[1] == "."))
+
+
 def _split_sentences(text: str) -> list[tuple[int, int]]:
-    bounds = [m.end() for m in _SENTENCE_BOUNDARY_RE.finditer(text)]
+    bounds = [m.end() for m in _SENTENCE_BOUNDARY_RE.finditer(text) if not _is_abbreviation_boundary(text, m)]
     starts = [0] + bounds
     ends = bounds + [len(text)]
     return [(s, e) for s, e in zip(starts, ends) if text[s:e].strip()]

@@ -52,13 +52,17 @@ def do_ingest_document_schema(
     payload: IngestionPayload,
     store: VectorStore,
     adapter: Optional[DomainAdapter] = None,
+    *,
+    force: bool = False,
 ) -> dict:
     """Validate, segment, and store a structure-preserving ingestion payload.
     Ingests of the same document id are serialized by a per-document lock.
+    `force` rebuilds the segments even when the document is unchanged (new segment ids, segment summaries and
+    links dropped), so an old document can be re-cut with the current segmenter.
     See `_ingest_locked` for the full behavior."""
     doc_id = derive_doc_id(payload.external_handle.system, payload.external_handle.native_id)
     with store.document_lock(doc_id):
-        return _ingest_locked(payload, store, adapter)
+        return _ingest_locked(payload, store, adapter, force=force)
 
 
 def _is_unchanged_resend(
@@ -136,6 +140,8 @@ def _ingest_locked(
     payload: IngestionPayload,
     store: VectorStore,
     adapter: Optional[DomainAdapter] = None,
+    *,
+    force: bool = False,
 ) -> dict:
     """Validate, segment, and store a structure-preserving ingestion payload.
 
@@ -157,7 +163,7 @@ def _ingest_locked(
 
     checkpoint = store.get_checkpoint(doc_id)
     resumed = False
-    if _is_unchanged_resend(store, doc_id, payload, checkpoint, text_hash):
+    if not force and _is_unchanged_resend(store, doc_id, payload, checkpoint, text_hash):
         return _refresh_unchanged(store, payload, doc_id, block_spans)
     if checkpoint is not None:
         if checkpoint["status"] == "complete" or checkpoint["content_hash"] != text_hash:

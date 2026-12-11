@@ -110,6 +110,10 @@ this one keep their links *to* it.
 document summary; the response says `"segments_kept": true`. A changed text or changed tags replaces the segments as described above
 (`"segments_kept": false`). **Send `summary` on every re-send:** a re-send without one deletes the document's stored summary.
 
+**Re-cutting an unchanged document.** `POST /api/v1/documents?force=true` skips the fast path above and rebuilds the segments with the
+current segmenter, for example after the sentence splitter learned not to cut at "e. g.". The segment ids change and segment-level
+summaries and links are dropped, exactly as for a changed text, so send `summary` and your links again. The response says `"segments_kept": false`.
+
 **Blocks are stored.** Since 0.5.0 SMOS keeps your blocks (ordinal, character range, `block_type`, and the rich fields below) next to the text, so every hit
 tells you which of your blocks it came from. Documents ingested before 0.5.0 have no stored blocks until you send them again (an
 identical re-send is enough); their hits show `null` block fields. The text is exactly the concatenation of your `block.text`
