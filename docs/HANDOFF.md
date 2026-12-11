@@ -21,6 +21,19 @@ history log; git history is the log.
 > alignment with its read-only token. Parked from the ledger: multilingual embeddings (SMOS-005, needs evidence), document delete and
 > stable ids (006), batch query (010), Retry-After / quarantine status (007), a `group` key for multi-block clauses.
 
+## Session 15 (2026-12-11): retrieval fixes, block reads and verify built on `main`, NOT yet tagged
+
+> Project 2 of the tool-review triage. Built: abbreviation-aware sentence split (English/German list) and `POST /documents?force=true` (re-cut an
+> unchanged document; ids change, segment summaries and links dropped); `GET /nodes/{id}/blocks` (`ordinals` / `around`+`radius`, `text=false` is the
+> table of contents; shared reader `smos/memory/block_reader.py`); `dedupe_blocks`, `segments_only`, `compact`, `block_text` on `/query` and `/recall`
+> (hybrid/repo), `dedupe_blocks` on `/requirement-context`; `POST /verify` (`exact` / `whitespace_normalized` / `not_found` / `derived` / `unknown_block`,
+> whitespace-only normalisation, no Unicode folding). Design `docs/superpowers/specs/2026-12-11-retrieval-fixes-and-verify-design.md`, plan
+> `...plans/2026-12-11-retrieval-fixes-and-verify.md`, record `docs/retrieval-verify-verification.md` (1275 tests; real server 19/19).
+> **Open finding:** coherent long blocks have no similarity valley, so the segmenter falls back to fixed 700-character windows that cut mid-sentence
+> (this, not only "e. g.", is the main source of review item P-5). Fix = pack whole sentences up to 800 characters before the fixed fallback; it
+> changes boundaries of every long block, so it needs a decision and a quality check. **Next:** decide that; then Project 3 (intra-document reference
+> edges, missing-norms report, obligation index). Parked: `match_count`, cross-lingual retrieval. Version still 0.5.0; release is the Governor's call.
+
 ## Session 14 (2026-12-11): rich blocks built on `main`, NOT yet tagged
 
 > Trigger: a tool review from a lifetime-elicitation run (23 requirements from one standard): verbatim retrieval held, but formulas arrived
@@ -83,8 +96,8 @@ history log; git history is the log.
 > Dev-PC micro-benchmark `tests/bench_bm25.py`: roughly 80x faster per query at 5,000 segments and 230x at 25,000 (old vs new), 100,000
 > segments about 1 ms; the Debian effect on throughput (GIL, both cores) is still unmeasured.
 
-> **Latest handoff (read first):** `docs/handoffs/2026-12-11-1900-rich-blocks-built-next-retrieval-fixes.md`.
-> **Previous handoff:** `docs/handoffs/2026-11-05-1500-sys2-traceability-built-next-issue-endpoint.md` (SYS.2 traceability; the issue-submission endpoint is still queued).
+> **Latest handoff (read first):** `docs/handoffs/2026-12-11-2200-retrieval-fixes-and-verify-built.md`.
+> **Previous handoff:** `docs/handoffs/2026-12-11-1900-rich-blocks-built-next-retrieval-fixes.md` (rich blocks). Older: `docs/handoffs/2026-11-05-1500-sys2-traceability-built-next-issue-endpoint.md` (the issue-submission endpoint is still queued).
 > Projects 1-6 are implemented. Open: the two Debian checks (`docs/guide-verification.md` section 4), choosing the next project from the
 > debt list in `docs/guide/known-limits-and-roadmap.md`.
 
